@@ -13,9 +13,23 @@
       "matchStrings": [
         "#\\s*renovate:\\s*datasource=(?<datasource>\\S+)\\s+depName=(?<depName>\\S+)\\s*\\n\\s*tag\\s*=\\s*\"(?<currentValue>[^\"]+)\""
       ]
+    },
+    {
+      "customType": "regex",
+      "description": "Home Assistant image for the CI config check in .github/workflows/homeassistant-validate.yaml, annotated with a `# renovate: datasource=... depName=...` comment on the line above.",
+      "managerFilePatterns": ["/^\\.github/workflows/homeassistant-validate\\.yaml$/"],
+      "matchStrings": [
+        "#\\s*renovate:\\s*datasource=(?<datasource>\\S+)\\s+depName=(?<depName>\\S+)\\s*\\n\\s*HA_VERSION:\\s*\"(?<currentValue>[^\"]+)\""
+      ]
     }
   ],
   "packageRules": [
+    {
+      "description": "Home Assistant: merging a PR only changes the version CI checks the config against. The Pi itself is updated from the Home Assistant UI, so keep the two in step.",
+      "matchPackageNames": ["ghcr.io/home-assistant/home-assistant"],
+      "commitMessageTopic": "Home Assistant (CI config check)",
+      "labels": ["homeassistant"]
+    },
     {
       "description": "Everything except Fleet: stable releases only (no RC, beta, or other prerelease tags).",
       "matchPackageNames": ["!fleetdm/fleet"],
