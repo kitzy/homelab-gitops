@@ -68,7 +68,7 @@ overwrite changes made on the Pi.
 
 | What | Where |
 |------|-------|
-| Tailscale OAuth client allowed to mint `tag:ci` auth keys (scope: Auth Keys, write) | 1Password `GitHub` vault, item `Tailscale CI`, fields `OAUTH_CLIENT_ID` and `OAUTH_SECRET` |
+| Tailscale OAuth client allowed to mint `tag:ci` auth keys (scope: Auth Keys, write) | 1Password `GitHub` vault, item `Tailscale`, fields `OAUTH_CLIENT_ID` and `OAUTH_SECRET`. The same client the retired Flux workflow used for `tag:ci`. |
 | SSH key for CI, its public half in the SSH add-on's `authorized_keys` | 1Password `GitHub` vault, SSH Key item `Home Assistant deploy` |
 | Home Assistant long-lived access token (admin user) for `reload_all` | Same item, custom field `ha_token` |
 | `tag:ci → tag:homeassistant:22` | [`tailscale/policy.hujson`](../tailscale/policy.hujson) |

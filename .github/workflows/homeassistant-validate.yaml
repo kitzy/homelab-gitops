@@ -84,8 +84,8 @@ jobs:
           export-env: false
         env:
           OP_SERVICE_ACCOUNT_TOKEN: ${{ secrets.OP_SERVICE_ACCOUNT_TOKEN }}
-          TS_OAUTH_CLIENT_ID: op://GitHub/Tailscale CI/OAUTH_CLIENT_ID
-          TS_OAUTH_SECRET: op://GitHub/Tailscale CI/OAUTH_SECRET
+          TS_OAUTH_CLIENT_ID: op://GitHub/Tailscale/OAUTH_CLIENT_ID
+          TS_OAUTH_SECRET: op://GitHub/Tailscale/OAUTH_SECRET
           SSH_PRIVATE_KEY: op://GitHub/Home Assistant deploy/private key?ssh-format=openssh
           HA_TOKEN: op://GitHub/Home Assistant deploy/ha_token
 
