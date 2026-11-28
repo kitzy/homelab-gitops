@@ -13,6 +13,8 @@
 //   tag:mgmt    -> glkvm   (out-of-band KVM)
 //   tag:router  -> somerset-pi, woolston-gateway, middlesex-pi, piscataway-pi
 //                  (subnet routers + exit nodes)
+//   tag:homeassistant -> Home Assistant (HAOS on a Raspberry Pi, Tailscale
+//                  add-on; set the tag in the add-on's config)
 //
 // Everything not granted below is denied.
 {
@@ -39,6 +41,12 @@
 			"src": ["autogroup:member"],
 			"dst": ["tag:router"],
 			"ip":  ["tcp:22"],
+		},
+		// Home Assistant: HTTPS only, via the add-on's Tailscale Serve on 443.
+		{
+			"src": ["autogroup:member"],
+			"dst": ["tag:homeassistant"],
+			"ip":  ["tcp:443"],
 		},
 
 		// ---- Subnet routes & exit nodes ---------------------------------------
@@ -110,6 +118,7 @@
 		"tag:server":       ["autogroup:admin"],
 		"tag:mgmt":         ["autogroup:admin"],
 		"tag:router":       ["autogroup:admin"],
+		"tag:homeassistant": ["autogroup:admin"],
 	},
 
 	// Regression guards. Run on every save/apply.
