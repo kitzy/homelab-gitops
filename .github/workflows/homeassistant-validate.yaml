@@ -1,11 +1,13 @@
 name: Home Assistant
 
-# Config check for the Home Assistant config in homeassistant/config.
+# Check and deploy the Home Assistant config in homeassistant/config.
 #   - Pull requests and pushes to main touching homeassistant/** run Home
 #     Assistant's own check_config against the config, with placeholder secrets
 #     from homeassistant/ci/secrets.yaml.
-# Nothing is deployed from here: the Pi gets the config separately (see
-# homeassistant/README.md).
+#   - Pushes to main then deploy it to the Pi: the runner joins the tailnet as an
+#     ephemeral tag:ci node and runs homeassistant/ci/deploy.sh over SSH to the
+#     Terminal & SSH add-on. Run the workflow by hand to redeploy.
+# Secrets come from 1Password.
 
 on:
   pull_request:
@@ -20,6 +22,17 @@ on:
     paths:
       - 'homeassistant/**'
       - '.github/workflows/homeassistant-validate.yaml'
+  workflow_dispatch:
+    inputs:
+      restart:
+        description: 'Restart Home Assistant (auto: only when configuration.yaml changed)'
+        type: choice
+        options: [auto, always, never]
+        default: auto
+      skip_drift_check:
+        description: "Overwrite the Pi's config even if it was changed there"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -49,3 +62,66 @@ jobs:
             --entrypoint python3 \
             "ghcr.io/home-assistant/home-assistant:${HA_VERSION}" \
             -m homeassistant --script check_config --config /config
+
+  deploy:
+    name: Deploy to the Pi
+    needs: check-config
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    runs-on: ubuntu-latest
+    concurrency:
+      group: homeassistant-deploy
+      cancel-in-progress: false
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # deploy.sh diffs against the commit the Pi was on
+
+      - name: Load secrets from 1Password
+        id: op-secrets
+        uses: 1password/load-secrets-action@v2
+        with:
+          export-env: false
+        env:
+          OP_SERVICE_ACCOUNT_TOKEN: ${{ secrets.OP_SERVICE_ACCOUNT_TOKEN }}
+          TS_OAUTH_CLIENT_ID: op://GitHub/Tailscale/OAUTH_CLIENT_ID
+          TS_OAUTH_SECRET: op://GitHub/Tailscale/OAUTH_SECRET
+          SSH_PRIVATE_KEY: op://GitHub/Home Assistant deploy/private key?ssh-format=openssh
+          HA_TOKEN: op://GitHub/Home Assistant deploy/ha_token
+
+      - name: Join the tailnet
+        uses: tailscale/github-action@v4
+        with:
+          oauth-client-id: ${{ steps.op-secrets.outputs.TS_OAUTH_CLIENT_ID }}
+          oauth-secret: ${{ steps.op-secrets.outputs.TS_OAUTH_SECRET }}
+          tags: tag:ci
+
+      - name: Set up SSH
+        env:
+          SSH_PRIVATE_KEY: ${{ steps.op-secrets.outputs.SSH_PRIVATE_KEY }}
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$SSH_PRIVATE_KEY" > ~/.ssh/id_ed25519
+          chmod 600 ~/.ssh/id_ed25519
+          grep -v '^#' homeassistant/ci/known_hosts > ~/.ssh/known_hosts
+
+      - name: Deploy
+        env:
+          HA_TOKEN: ${{ steps.op-secrets.outputs.HA_TOKEN }}
+          EVENT: ${{ github.event_name }}
+          BEFORE: ${{ github.event.before }}
+          SKIP_DRIFT_CHECK: ${{ inputs.skip_drift_check }}
+          RESTART: ${{ inputs.restart || 'auto' }}
+          HA_SSH: root@100.86.119.10 # its tailnet IP; MagicDNS isn't needed
+        run: |
+          # On push, the Pi should match the commit before it. By hand, it should
+          # match the current commit, unless the drift check is turned off.
+          if [ "$EVENT" = push ]; then
+            BASE=$BEFORE FORCE=0
+          elif [ "$SKIP_DRIFT_CHECK" = true ]; then
+            BASE= FORCE=1
+          else
+            BASE=$GITHUB_SHA FORCE=1
+          fi
+          export BASE FORCE
+          homeassistant/ci/deploy.sh

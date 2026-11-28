@@ -10,6 +10,8 @@ Pi, reachable on the tailnet as `homeassistant` (`tag:homeassistant`, see
 |------|------------|
 | [`config/`](config/) | Mirrors `/config` on the Pi: `configuration.yaml`, `automations.yaml`, `scripts.yaml`, `scenes.yaml`, `blueprints/` |
 | [`ci/secrets.yaml`](ci/secrets.yaml) | Placeholder secrets for the CI config check |
+| [`ci/deploy.sh`](ci/deploy.sh) | Copies `config/` to the Pi over SSH, checks it there, and reloads or restarts Home Assistant |
+| [`ci/known_hosts`](ci/known_hosts) | The SSH add-on's pinned host key, for the CI deploy |
 | [`.gitignore`](.gitignore) | Keeps secrets, `.storage/`, the database and logs out of git |
 
 The first commit captured the live config as it was on 28 November 2026 (Home
@@ -43,7 +45,36 @@ the result.
 | Step | What happens |
 |------|--------------|
 | PR touching `homeassistant/**` | [`homeassistant-validate.yaml`](../.github/workflows/homeassistant-validate.yaml) runs Home Assistant's `check_config` on `config/` with the placeholder secrets. [`pr-validation.yaml`](../.github/workflows/pr-validation.yaml) runs yamllint as for every YAML file. |
-| Merge to `main` | The check runs again. **Nothing is deployed yet.** Copy changes to the Pi by hand (below) until deployment is automated. |
+| Merge to `main` | The check runs again, then the deploy job joins the tailnet as an ephemeral `tag:ci` node and runs [`ci/deploy.sh`](ci/deploy.sh) against the Pi. |
+
+What a deploy does, in order:
+
+1. **Skips** if nothing under `config/` changed.
+2. **Drift check.** The Pi's copies of the files must still match the commit
+   before the merge. If you edited something in the UI and didn't pull it into
+   the repo, the deploy stops and lists the files instead of overwriting them.
+3. **Backs up** the current files to `/tmp/ha-deploy-backup.tar` on the Pi.
+4. **Copies** `config/` as committed, and deletes files removed from the repo.
+5. **`ha core check`.** If it fails, the backup is restored and the job fails.
+6. **Applies.** Restarts Home Assistant if `configuration.yaml` changed,
+   otherwise calls `homeassistant.reload_all`, which reloads automations,
+   scripts, scenes and other YAML without a restart.
+
+To redeploy by hand, run the workflow from the Actions tab. It deploys even
+without changes, and lets you force a restart or turn off the drift check to
+overwrite changes made on the Pi.
+
+### What the deploy needs
+
+| What | Where |
+|------|-------|
+| Tailscale OAuth client allowed to mint `tag:ci` auth keys (scope: Auth Keys, write) | 1Password `GitHub` vault, item `Tailscale`, fields `OAUTH_CLIENT_ID` and `OAUTH_SECRET`. The same client the retired Flux workflow used for `tag:ci`. |
+| SSH key for CI, its public half in the SSH add-on's `authorized_keys` | 1Password `GitHub` vault, SSH Key item `Home Assistant deploy` |
+| Home Assistant long-lived access token (admin user) for `reload_all` | Same item, custom field `ha_token` |
+| `tag:ci → tag:homeassistant:22` | [`tailscale/policy.hujson`](../tailscale/policy.hujson) |
+
+If the SSH add-on is reinstalled its host key changes: update
+[`ci/known_hosts`](ci/known_hosts) with `ssh-keyscan -t ed25519 homeassistant`.
 
 The CI check runs the Home Assistant version pinned in the workflow. Renovate
 opens a PR when a new release is out; the Pi itself is updated from the Home
@@ -61,12 +92,9 @@ Pull the live config into the repo, for example after editing in the UI:
 ssh root@homeassistant 'cd /homeassistant && tar cf - configuration.yaml automations.yaml scripts.yaml scenes.yaml blueprints' | tar xf - -C homeassistant/config
 ```
 
-Push the repo's config to the Pi, check it there, and reload:
+To deploy from your own machine instead of CI, run the same script. It uses
+your SSH access and checks drift against the commit you name:
 
 ```bash
-tar cf - -C homeassistant/config . | ssh root@homeassistant 'tar xf - -C /homeassistant && ha core check && ha core restart'
+BASE=origin/main RESTART=always homeassistant/ci/deploy.sh
 ```
-
-`ha core check` stops the restart if the config is invalid. Many changes
-(automations, scripts, scenes) only need a reload from **Developer tools →
-YAML**, not a restart.
