@@ -42,11 +42,12 @@
 			"dst": ["tag:router"],
 			"ip":  ["tcp:22"],
 		},
-		// Home Assistant: HTTPS only, via the add-on's Tailscale Serve on 443.
+		// Home Assistant: HTTPS via the add-on's Tailscale Serve on 443, plus SSH
+		// to the Terminal & SSH add-on on 22 (plain sshd, not Tailscale SSH).
 		{
 			"src": ["autogroup:member"],
 			"dst": ["tag:homeassistant"],
-			"ip":  ["tcp:443"],
+			"ip":  ["tcp:22", "tcp:443"],
 		},
 
 		// ---- Subnet routes & exit nodes ---------------------------------------
