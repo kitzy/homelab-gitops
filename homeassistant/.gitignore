@@ -1,0 +1,16 @@
+# Home Assistant state and secrets. These stay on the Pi (and in HAOS backups),
+# never in this public repo. See README.md.
+config/secrets.yaml
+config/.storage/
+config/.cloud/
+config/.cache/
+config/.HA_VERSION
+config/.ha_run.lock
+config/*.db
+config/*.db-*
+config/*.log
+config/*.log.*
+config/*.log.fault
+config/deps/
+config/tts/
+config/backups/
