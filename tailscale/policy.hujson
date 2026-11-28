@@ -15,6 +15,8 @@
 //                  (subnet routers + exit nodes)
 //   tag:homeassistant -> Home Assistant (HAOS on a Raspberry Pi, Tailscale
 //                  add-on; set the tag in the add-on's config)
+//   tag:ci      -> ephemeral GitHub Actions runners (homeassistant-validate.yaml
+//                  deploy job), joined with an OAuth client that may mint tag:ci keys
 //
 // Everything not granted below is denied.
 {
@@ -48,6 +50,13 @@
 			"src": ["autogroup:member"],
 			"dst": ["tag:homeassistant"],
 			"ip":  ["tcp:22", "tcp:443"],
+		},
+		// CI deploys Home Assistant's config over SSH to the Terminal & SSH add-on.
+		// Nothing else: the tests below guard that CI can't reach other infra.
+		{
+			"src": ["tag:ci"],
+			"dst": ["tag:homeassistant"],
+			"ip":  ["tcp:22"],
 		},
 
 		// ---- Subnet routes & exit nodes ---------------------------------------
@@ -120,9 +129,16 @@
 		"tag:mgmt":         ["autogroup:admin"],
 		"tag:router":       ["autogroup:admin"],
 		"tag:homeassistant": ["autogroup:admin"],
+		"tag:ci":            ["autogroup:admin"],
 	},
 
 	// Regression guards. Run on every save/apply.
 	"tests": [
+		// CI reaches only Home Assistant's SSH add-on.
+		{
+			"src":    "tag:ci",
+			"accept": ["tag:homeassistant:22"],
+			"deny":   ["tag:homeassistant:443", "tag:server:22", "tag:mgmt:443", "tag:router:22"],
+		},
 	],
 }
