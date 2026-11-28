@@ -1,0 +1,4 @@
+# Home Assistant's Terminal & SSH add-on host key, pinned for the CI deploy.
+# It changes if the add-on is reinstalled: rescan with
+#   ssh-keyscan -t ed25519 homeassistant
+homeassistant,100.86.119.10 ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIII61D4G3zH0tyN/uhJzoJGp2DWjQUN7GPVhdGZlfURB

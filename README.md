@@ -12,7 +12,7 @@ This repository is the single source of truth for the homelab. Each top-level di
 | [`google/`](google/) | Google Cloud project `kitzy-homelab` (Fleet's directory-sync service account, keyless CI) via Terraform on HCP, plus the Google Workspace settings that have no API | Active |
 | [`tailscale/`](tailscale/) | Tailnet config (ACLs, DNS, keys) via Terraform on HCP | Active |
 | [`dns/`](dns/) | Public DNS (Route53 + Cloudflare zones) via Terraform on HCP | Active |
-| [`homeassistant/`](homeassistant/) | Home Assistant's YAML config (HAOS on a Raspberry Pi), checked in CI and copied to the Pi by hand for now | Active |
+| [`homeassistant/`](homeassistant/) | Home Assistant's YAML config (HAOS on a Raspberry Pi), checked in CI and deployed over the tailnet | Active |
 
 History, all November 2026 and all still in the git history: the K3s cluster and Flux (`kubernetes/`) gave way to a Vultr VM running Docker Compose with Doco-CD (`compose/`, `vps/`), which gave way on 18 November to DigitalOcean App Platform (`do/`). Authentik (`authentik/`) was retired on 19 November: Fleet's SSO and IdP data come straight from Google Workspace (`google/`).
 
@@ -24,7 +24,7 @@ History, all November 2026 and all still in the git history: the K3s cluster and
 | `google/terraform/**` | Plan on the PR, apply on merge ([`google-terraform.yaml`](.github/workflows/google-terraform.yaml)). CI signs in to Google keylessly through workload identity federation. |
 | `tailscale/**` | Plan on the PR, apply on merge ([`tailscale-terraform.yaml`](.github/workflows/tailscale-terraform.yaml)). |
 | `dns/**` | Validate and plan on the PR, apply on merge ([`dns-validate.yaml`](.github/workflows/dns-validate.yaml), [`dns-sync.yaml`](.github/workflows/dns-sync.yaml)). |
-| `homeassistant/**` | Home Assistant's config check on the PR and on merge ([`homeassistant-validate.yaml`](.github/workflows/homeassistant-validate.yaml)). Nothing deploys yet: changes are copied to the Pi over SSH. |
+| `homeassistant/**` | Home Assistant's config check on the PR; on merge, the check again and then a deploy to the Pi over SSH through the tailnet ([`homeassistant-validate.yaml`](.github/workflows/homeassistant-validate.yaml)). |
 
 Terraform state lives in HCP Terraform (organization `kitzy_net`, local execution mode). CI secrets come from the 1Password `GitHub` vault.
 
