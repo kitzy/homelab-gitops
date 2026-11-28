@@ -95,6 +95,7 @@ Create the items/fields to match those references (item `Terraform Cloud` with f
 | `tag:server` | `autogroup:admin` | pve1, homelab-01, nova |
 | `tag:mgmt` | `autogroup:admin` | glkvm (out-of-band KVM) |
 | `tag:router` | `autogroup:admin` | Subnet routers and exit nodes |
+| `tag:homeassistant` | `autogroup:admin` | Home Assistant (HAOS), reachable on 443 via Tailscale Serve |
 
 The K3s tags (`tag:k8s`, `tag:k8s-operator`, `tag:ci`) were removed with the cluster in November 2026.
 
