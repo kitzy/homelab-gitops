@@ -100,4 +100,4 @@ views:
           - type: calendar
             initial_view: listWeek
             entities:
-              - calendar.wall_calendar
+              - calendar.kitchen_calendar
