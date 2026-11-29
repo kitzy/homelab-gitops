@@ -158,7 +158,8 @@ views:
           # The next 5 days from the kitchen calendar, laid out like Google
           # Calendar's week view: a column per day, headed by the weekday and
           # date (today's date in blue), with events as colored chips. Empty
-          # days still get their column. The markdown card strips style
+          # days still get their column. Event titles carry their own emoji
+          # (🗑️ Trash Day, ♻️ Recycling Day). The markdown card strips style
           # attributes, so the chips are ha-alert boxes: trash brown
           # (warning, recolored by themes/wall.yaml), recycling blue (info),
           # everything else green (success).
@@ -187,7 +188,7 @@ views:
               {% set s = e['summary'] | lower -%}
               {% set kind = 'trash' if 'trash' in s else ('recycling' if 'recycl' in s else '') -%}
               <ha-alert alert-type="{{ {'trash': 'warning', 'recycling': 'info'}.get(kind, 'success') }}">
-              {{- {'trash': '🗑️ ', 'recycling': '♻️ '}.get(kind, '') }}{{ e['summary'] }}
+              {{- e['summary'] }}
               {%- if e['when'] != 'All day' %}<br><small>{{ e['when'] }}</small>{% endif -%}
               </ha-alert>
               {%- endfor -%}

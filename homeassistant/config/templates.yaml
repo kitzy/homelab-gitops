@@ -1,14 +1,17 @@
 ---
 # Bin nights and pickup days from the kitchen calendar (Google Calendar).
 #
-# The calendar has all-day events named like "TRASH NIGHT!", "RECYCLING NIGHT!",
-# "TRASH DAY!" and "RECYCLING DAY!". A NIGHT event is when the bins go out; a
-# DAY event is the pickup. Every 15 minutes this reads the next 8 days of events
-# and sets:
-#   sensor.bins_tonight         what goes out tonight: "Trash", "Recycling",
-#                               "Trash and recycling", or "Nothing"
-#     upcoming (attribute)      the bin nights after today, as a list of
-#                               {date, day, kind, items}
+# The calendar has all-day pickup events, like "🗑️ Trash Day" and
+# "♻️ Recycling Day": any event mentioning trash or recycling counts. The bins
+# go out the evening before. Every 15 minutes this reads the next 8 days of
+# events and sets:
+#   sensor.bins_tonight         what goes out tonight, from 5 PM the evening
+#                               before a pickup: "Trash", "Recycling",
+#                               "Trash and recycling", or "Nothing" (also
+#                               before 5 PM)
+#     upcoming (attribute)      the bin nights after tonight, as a list of
+#                               {date (the pickup), night, day (the night's
+#                               weekday), items}
 #   sensor.bins_pickup_today    what's picked up today: same values, but
 #                               "Nothing" from noon on
 #   sensor.kitchen_agenda       the number of events today and the next 4 days
@@ -34,27 +37,27 @@
           days: 8
       response_variable: cal
     - variables:
-        # One entry per date and kind ("night" or "day"), with what's involved.
+        # One entry per pickup date, with what's picked up and the night
+        # before (when the bins go out).
         bins: >-
-          {% set ns = namespace(by_key={}) %}
+          {% set ns = namespace(by_date={}) %}
           {% for e in cal['calendar.kitchen_calendar'].events %}
             {% set s = e.summary | lower %}
-            {% set kind = 'night' if 'night' in s else ('day' if 'day' in s else '') %}
             {% set items = (['Trash'] if 'trash' in s else [])
                          + (['Recycling'] if 'recycl' in s else []) %}
-            {% if kind and items %}
-              {% set key = (e.start | string)[:10] ~ '|' ~ kind %}
-              {% set ns.by_key = dict(ns.by_key, **{key: ns.by_key.get(key, []) + items}) %}
+            {% if items %}
+              {% set d = (e.start | string)[:10] %}
+              {% set ns.by_date = dict(ns.by_date, **{d: ns.by_date.get(d, []) + items}) %}
             {% endif %}
           {% endfor %}
           {% set out = namespace(list=[]) %}
-          {% for key in ns.by_key | sort %}
-            {% set d, kind = key.split('|') %}
+          {% for d in ns.by_date | sort %}
+            {% set night = (as_datetime(d) - timedelta(days=1)).date() | string %}
             {% set out.list = out.list + [{
               'date': d,
-              'day': as_datetime(d).strftime('%A'),
-              'kind': kind,
-              'items': ns.by_key[key] | unique | list
+              'night': night,
+              'day': as_datetime(night).strftime('%A'),
+              'items': ns.by_date[d] | unique | list
             }] %}
           {% endfor %}
           {{ out.list }}
@@ -108,23 +111,20 @@
       unique_id: bins_tonight
       icon: mdi:trash-can
       state: >-
-        {% set t = bins | selectattr('kind', 'eq', 'night')
-                        | selectattr('date', 'eq', now().date() | string) | list %}
-        {% if t %}
+        {% set t = bins | selectattr('night', 'eq', now().date() | string) | list %}
+        {% if t and now().hour >= 17 %}
           {{ t[0]['items'] | join(' and ') | lower | capitalize }}
         {% else %}
           Nothing
         {% endif %}
       attributes:
         upcoming: >-
-          {{ bins | selectattr('kind', 'eq', 'night')
-                  | selectattr('date', 'gt', now().date() | string) | list }}
+          {{ bins | selectattr('night', 'gt', now().date() | string) | list }}
     - name: Bins pickup today
       unique_id: bins_pickup_today
       icon: mdi:truck
       state: >-
-        {% set t = bins | selectattr('kind', 'eq', 'day')
-                        | selectattr('date', 'eq', now().date() | string) | list %}
+        {% set t = bins | selectattr('date', 'eq', now().date() | string) | list %}
         {% if t and now().hour < 12 %}
           {{ t[0]['items'] | join(' and ') | lower | capitalize }}
         {% else %}
