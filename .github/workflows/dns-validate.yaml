@@ -9,6 +9,7 @@ on:
       - main
     paths:
       - 'dns/**'
+      - '.github/workflows/dns-validate.yaml'
 
 permissions:
   contents: read
@@ -19,10 +20,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Set up Python
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v7
         with:
           python-version: '3.x'
 
@@ -44,11 +45,11 @@ jobs:
       pull-requests: write # post the Terraform plan as a PR comment
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Load secrets from 1Password
         id: op-secrets
-        uses: 1password/load-secrets-action@v2
+        uses: 1password/load-secrets-action@v5
         with:
           export-env: false
         env:
@@ -61,7 +62,7 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: op://GitHub/Cloudflare/account_id
 
       - name: Setup Terraform
-        uses: hashicorp/setup-terraform@v3
+        uses: hashicorp/setup-terraform@v4
         with:
           cli_config_credentials_token: ${{ steps.op-secrets.outputs.TF_API_TOKEN }}
 
@@ -91,7 +92,7 @@ jobs:
         run: terraform plan -no-color -input=false
 
       - name: Comment plan on PR
-        uses: actions/github-script@v7
+        uses: actions/github-script@v9
         env:
           PLAN_STDOUT: ${{ steps.plan.outputs.stdout }}
           PLAN_STDERR: ${{ steps.plan.outputs.stderr }}
