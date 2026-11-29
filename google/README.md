@@ -11,7 +11,7 @@ organization `kitzy.com`), applied by `.github/workflows/google-terraform.yaml`
 
 | File | Contents |
 | --- | --- |
-| `main.tf` | Enabled APIs: Admin SDK, Cloud Resource Manager, IAM, IAM Credentials, STS |
+| `main.tf` | Enabled APIs: Admin SDK, Google Calendar, Cloud Resource Manager, IAM, IAM Credentials, STS |
 | `ci.tf` | Keyless CI: workload identity pool `github` whose provider accepts only `kitzy/homelab-gitops`, and the `terraform` service account CI impersonates (project-level admin of what this root manages, nothing at the organization level) |
 | `fleet.tf` | `fleet-directory-sync` service account and its JSON key, for Fleet's Google Workspace integration |
 
@@ -21,6 +21,31 @@ GitHub OIDC token for a short-lived token through the pool.
 The project itself was created by hand (2026-11-19): creating projects needs
 organization rights that CI should not hold. The first apply ran locally as
 a super admin to create the CI identity; every apply since runs in CI.
+
+## Home Assistant and Google Calendar
+
+Home Assistant's Google Calendar integration signs in with an OAuth client in
+this project. Terraform enables the Calendar API (`main.tf`). The OAuth consent
+screen and the client have no Terraform resources, so they're set up in the
+Cloud console:
+
+1. **Google Auth Platform → Branding / Audience:** app name `Home Assistant`,
+   audience **Internal**. Internal limits sign-in to `kitzy.com` accounts and
+   avoids the 7-day refresh-token expiry that External apps in Testing have.
+2. **Data access:** add the scope
+   `https://www.googleapis.com/auth/calendar`.
+3. **Clients → Create client:** type **Web application**, name
+   `Home Assistant`, authorized redirect URI
+   `https://my.home-assistant.io/redirect/oauth`.
+4. Copy the client ID and secret into Home Assistant under **Settings →
+   Devices & services → ⋮ → Application credentials** (integration Google
+   Calendar), and keep a copy in 1Password outside the `GitHub` vault, since CI
+   doesn't use it.
+5. Add the **Google Calendar** integration and sign in as the account that
+   owns the calendar.
+
+The credentials and tokens live in Home Assistant's `.storage/`, not in this
+repo (see [`homeassistant/README.md`](../homeassistant/README.md)).
 
 ## Fleet and Google Workspace
 
