@@ -1,7 +1,8 @@
 ---
 # Wall dashboard for the vertical 27-inch display (1440 x 2560 portrait).
 # A single panel view, so the stack fills the full width, top to bottom:
-# time and current weather, solar, forecast, calendar.
+# a bin-night banner (only on bin nights), time and current weather, solar,
+# forecast, the week's bin nights, calendar.
 #
 # Registered in configuration.yaml (lovelace: dashboards: dashboard-wall).
 # YAML-mode dashboards can't be edited in the UI: change this file in a PR.
@@ -13,6 +14,23 @@ views:
     cards:
       - type: vertical-stack
         cards:
+          # --- Bin night banner: only shows on the night bins go out ------
+          # sensor.bins_tonight comes from templates.yaml.
+          - type: conditional
+            conditions:
+              - condition: state
+                entity: sensor.bins_tonight
+                state_not: None
+            card:
+              type: markdown
+              text_only: true
+              content: |-
+                {% set t = states('sensor.bins_tonight') %}
+                <ha-alert alert-type="{{ 'success' if t == 'Recycling' else 'warning' }}">
+                <h1>{{ '♻️' if t == 'Recycling' else '🗑️' }}
+                {{ t }} {{ 'go' if ' and ' in t else 'goes' }} out tonight</h1>
+                </ha-alert>
+
           # --- Time and current conditions --------------------------------
           - type: horizontal-stack
             cards:
@@ -91,6 +109,23 @@ views:
             forecast_type: daily
             show_current: false
             show_forecast: true
+
+          # --- Bin nights this week ---------------------------------------
+          - type: heading
+            heading: Bin nights
+            heading_style: title
+            icon: mdi:trash-can
+          - type: markdown
+            text_only: true
+            content: |-
+              {% set up = state_attr('sensor.bins_tonight', 'upcoming') or [] %}
+              {% for n in up %}
+              <ha-alert alert-type="{{ 'success' if n['items'] == ['Recycling'] else 'warning' }}">
+              <h2>{{ n['day'] }}: {{ n['items'] | join(' and ') | lower | capitalize }} out</h2>
+              </ha-alert>
+              {% else %}
+              No bin nights in the next week.
+              {% endfor %}
 
           # --- Calendar ---------------------------------------------------
           - type: heading
