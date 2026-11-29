@@ -1,0 +1,103 @@
+---
+# Wall dashboard for the vertical 27-inch display (1440 x 2560 portrait).
+# A single panel view, so the stack fills the full width, top to bottom:
+# time and current weather, solar, forecast, calendar.
+#
+# Registered in configuration.yaml (lovelace: dashboards: dashboard-wall).
+# YAML-mode dashboards can't be edited in the UI: change this file in a PR.
+title: Wall
+views:
+  - title: Wall
+    path: wall
+    type: panel
+    cards:
+      - type: vertical-stack
+        cards:
+          # --- Time and current conditions --------------------------------
+          - type: horizontal-stack
+            cards:
+              - type: markdown
+                text_only: true
+                content: |-
+                  # {{ now().strftime('%-I:%M') }}
+                  ## {{ now().strftime('%A, %B %-d') }}
+              - type: weather-forecast
+                entity: weather.home
+                show_current: true
+                show_forecast: false
+
+          # --- Solar ------------------------------------------------------
+          - type: heading
+            heading: Solar
+            heading_style: title
+            icon: mdi:solar-power-variant
+          - type: horizontal-stack
+            cards:
+              - type: gauge
+                entity: sensor.envoy_202404006355_current_power_production
+                name: Producing now
+                unit: kW
+                min: 0
+                max: 12
+                needle: true
+                severity:
+                  green: 6
+                  yellow: 2
+                  red: 0
+              - type: vertical-stack
+                cards:
+                  - type: tile
+                    entity: sensor.envoy_202404006355_current_net_power_consumption
+                    name: Grid (+ importing, − exporting)
+                    icon: mdi:transmission-tower
+                  - type: tile
+                    entity: sensor.envoy_202404006355_current_power_consumption
+                    name: House using now
+                    icon: mdi:home-lightning-bolt
+                  - type: tile
+                    entity: sensor.envoy_202404006355_energy_production_today
+                    name: Produced today
+                    icon: mdi:solar-power
+                    color: amber
+                  - type: tile
+                    entity: sensor.envoy_202404006355_energy_consumption_today
+                    name: Used today
+                    icon: mdi:home-import-outline
+          - type: energy-distribution
+            link_dashboard: true
+          - type: history-graph
+            title: Production and use, last 24 hours
+            hours_to_show: 24
+            entities:
+              - entity: sensor.envoy_202404006355_current_power_production
+                name: Solar
+              - entity: sensor.envoy_202404006355_current_power_consumption
+                name: House
+              - entity: sensor.electricity_maps_co2_intensity
+                name: Grid carbon intensity
+
+          # --- Forecast ---------------------------------------------------
+          - type: heading
+            heading: Forecast
+            heading_style: title
+            icon: mdi:weather-partly-cloudy
+          - type: weather-forecast
+            entity: weather.home
+            forecast_type: hourly
+            show_current: false
+            show_forecast: true
+          - type: weather-forecast
+            entity: weather.home
+            forecast_type: daily
+            show_current: false
+            show_forecast: true
+
+          # --- Calendar ---------------------------------------------------
+          - type: heading
+            heading: Coming up
+            heading_style: title
+            icon: mdi:calendar
+          - type: calendar
+            initial_view: listWeek
+            entities:
+              - calendar.wall_calendar
