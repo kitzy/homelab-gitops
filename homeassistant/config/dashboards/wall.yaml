@@ -1,10 +1,10 @@
 ---
 # Wall dashboard for the vertical 27-inch display. The kiosk renders it at
 # 1080 x 1920 CSS px with no way to scroll, so everything has to fit on one
-# screen. A single panel view, top to bottom: bin banners (bin nights, and
-# pickup mornings until noon), clock, weather (now and the next 12 hours,
-# then 7 days), solar, energy tiles, the last 24 hours, the week's bin
-# nights, the next 5 days.
+# screen. A single panel view, top to bottom: clock, bin banners (bin nights,
+# and pickup mornings until noon), weather (now and the next 12 hours, then
+# 7 days), solar, energy tiles, the last 24 hours, the week's bin nights,
+# the next 5 days.
 #
 # Registered in configuration.yaml (lovelace: dashboards: dashboard-wall).
 # YAML-mode dashboards can't be edited in the UI: change this file in a PR.
@@ -18,8 +18,21 @@ views:
     cards:
       - type: vertical-stack
         cards:
+          # --- Clock -----------------------------------------------------------
+          # The markdown card strips style attributes, so size comes from
+          # nested <big> tags (each one step larger) and centering from
+          # <center>.
+          - type: markdown
+            text_only: true
+            content: |-
+              <center>
+              <h1><big><big><big><big><big><big>{{ now().strftime('%-I:%M') }}</big></big></big></big></big></big></h1>
+              <h2><big>{{ now().strftime('%A, %B %-d') }}</big></h2>
+              </center>
+
           # --- Bin banners: bin nights, and pickup mornings until noon -----
-          # sensor.bins_* come from templates.yaml.
+          # sensor.bins_* come from templates.yaml. The wall-chips theme
+          # (themes/wall.yaml) hides the alerts' warning/info icons.
           - type: conditional
             conditions:
               - condition: state
@@ -31,6 +44,7 @@ views:
             card:
               type: markdown
               text_only: true
+              theme: wall-chips
               content: |-
                 {% set t = states('sensor.bins_tonight') %}
                 <ha-alert alert-type="{{ 'info' if t == 'Recycling' else 'warning' }}">
@@ -48,21 +62,15 @@ views:
             card:
               type: markdown
               text_only: true
+              theme: wall-chips
               content: |-
                 {% set t = states('sensor.bins_pickup_today') %}
                 <ha-alert alert-type="{{ 'info' if t == 'Recycling' else 'warning' }}">
                 <h2>🚛 {{ '♻️' if t == 'Recycling' else '🗑️' }} {{ t }} pickup today</h2>
                 </ha-alert>
 
-          # --- Clock and weather: now and the next 12 hours, then 7 days ----
+          # --- Weather: now and the next 12 hours, then 7 days --------------
           # Full width, because forecast_slots items share the card's width.
-          # The markdown card strips style attributes, so size comes from
-          # nested <big> tags (each one step larger).
-          - type: markdown
-            text_only: true
-            content: >-
-              <h1><big><big><big>{{ now().strftime('%-I:%M') }}</big></big></big>
-              &nbsp; <big>{{ now().strftime('%A, %B %-d') }}</big></h1>
           - type: weather-forecast
             entity: weather.home
             forecast_type: hourly
