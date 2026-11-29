@@ -1,0 +1,63 @@
+---
+# Bin nights from the kitchen calendar (Google Calendar).
+#
+# The calendar has all-day events named like "TRASH NIGHT!", "RECYCLING NIGHT!",
+# "TRASH DAY!" and "RECYCLING DAY!". A NIGHT event is when the bins go out.
+# Every 15 minutes this reads the next 8 days of events and sets:
+#   state     what goes out tonight: "Trash", "Recycling",
+#             "Trash and recycling", or "None"
+#   upcoming  the bin nights after today, as a list of
+#             {date, day, items}, for the wall dashboard
+- triggers:
+    - trigger: time_pattern
+      minutes: /15
+    - trigger: homeassistant
+      event: start
+    - trigger: event
+      event_type: event_template_reloaded
+  actions:
+    - action: calendar.get_events
+      target:
+        entity_id: calendar.kitchen_calendar
+      data:
+        start_date_time: "{{ today_at() }}"
+        duration:
+          days: 8
+      response_variable: cal
+    - variables:
+        nights: >-
+          {% set ns = namespace(by_date={}) %}
+          {% for e in cal['calendar.kitchen_calendar'].events
+               if 'night' in e.summary | lower %}
+            {% set s = e.summary | lower %}
+            {% set d = (e.start | string)[:10] %}
+            {% set items = ns.by_date.get(d, []) %}
+            {% if 'trash' in s %}{% set items = items + ['Trash'] %}{% endif %}
+            {% if 'recycl' in s %}{% set items = items + ['Recycling'] %}{% endif %}
+            {% set ns.by_date = dict(ns.by_date, **{d: items}) %}
+          {% endfor %}
+          {% set ns2 = namespace(out=[]) %}
+          {% for d in ns.by_date | sort %}
+            {% if ns.by_date[d] %}
+              {% set ns2.out = ns2.out + [{
+                'date': d,
+                'day': as_datetime(d).strftime('%A'),
+                'items': ns.by_date[d] | unique | list
+              }] %}
+            {% endif %}
+          {% endfor %}
+          {{ ns2.out }}
+  sensor:
+    - name: Bins tonight
+      unique_id: bins_tonight
+      icon: mdi:trash-can
+      state: >-
+        {% set t = nights | selectattr('date', 'eq', now().date() | string) | list %}
+        {% if t %}
+          {{ t[0]['items'] | join(' and ') | lower | capitalize }}
+        {% else %}
+          None
+        {% endif %}
+      attributes:
+        upcoming: >-
+          {{ nights | selectattr('date', 'gt', now().date() | string) | list }}

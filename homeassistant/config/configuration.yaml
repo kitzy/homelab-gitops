@@ -17,5 +17,6 @@ lovelace:
       require_admin: false
 
 automation: !include automations.yaml
+template: !include templates.yaml
 script: !include scripts.yaml
 scene: !include scenes.yaml
