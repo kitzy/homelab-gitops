@@ -1,0 +1,28 @@
+---
+# Theme for the wall dashboard (dashboards/wall.yaml sets theme: wall on its
+# view). It only recolors "warning" to brown, so trash chips and banners
+# (ha-alert alert-type="warning") match the kitchen calendar's brown, and
+# leaves everything else on Home Assistant's default theme. The kiosk runs in
+# dark mode; the light value is for viewing the dashboard elsewhere.
+wall:
+  modes:
+    light:
+      warning-color: "#8d5b3a"
+    dark:
+      warning-color: "#c08a5b"
+
+# For the wall dashboard's 5-day calendar card only (theme: wall-chips on that
+# card). Its events are ha-alert boxes used as colored chips; this hides the
+# alerts' icons (the warning triangle, info circle and check), since the chips
+# carry their own emoji. Both sizes are needed: the alert's icon box, and the
+# icon inside it. The card has no other icons, so nothing else is affected.
+wall-chips:
+  modes:
+    light:
+      warning-color: "#8d5b3a"
+      ha-alert-icon-size: "0px"
+      mdc-icon-size: "0px"
+    dark:
+      warning-color: "#c08a5b"
+      ha-alert-icon-size: "0px"
+      mdc-icon-size: "0px"
