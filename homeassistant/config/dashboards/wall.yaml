@@ -1,8 +1,8 @@
 ---
 # Wall dashboard for the vertical 27-inch display. The kiosk renders it at
 # 1080 x 1920 CSS px with no way to scroll, so everything has to fit on one
-# screen. A single panel view, top to bottom: clock, bin banners (bin nights,
-# and pickup mornings until noon), weather (now and the next 12 hours, then
+# screen. A single panel view, top to bottom: clock, banners (bin nights and
+# pickup mornings, house cleaning), weather (now and the next 12 hours, then
 # 7 days), solar, energy tiles, the last 24 hours, the week's bin nights,
 # the next 5 days.
 #
@@ -67,6 +67,27 @@ views:
                 {% set t = states('sensor.bins_pickup_today') %}
                 <ha-alert alert-type="{{ 'info' if t == 'Recycling' else 'warning' }}">
                 <h2>🚛 {{ '♻️' if t == 'Recycling' else '🗑️' }} {{ t }} pickup today</h2>
+                </ha-alert>
+          # House cleaning: from 5 PM the evening before, and the morning of
+          # until noon (sensor.house_cleaning, templates.yaml). Green, like
+          # other events' chips; brown and blue are for trash and recycling.
+          - type: conditional
+            conditions:
+              - condition: state
+                entity: sensor.house_cleaning
+                state_not:
+                  - Nothing
+                  - unknown
+                  - unavailable
+            card:
+              type: markdown
+              text_only: true
+              theme: wall-chips
+              content: |-
+                {% set t = states('sensor.house_cleaning') %}
+                {% set w = state_attr('sensor.house_cleaning', 'when') %}
+                <ha-alert alert-type="success">
+                <h2>🧹 House cleaning {{ t | lower }}{{ ' at ' ~ w if w and w != 'All day' }}</h2>
                 </ha-alert>
 
           # --- Weather: now and the next 12 hours, then 7 days --------------

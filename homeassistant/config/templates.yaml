@@ -14,6 +14,11 @@
 #                               weekday), items}
 #   sensor.bins_pickup_today    what's picked up today: same values, but
 #                               "Nothing" from noon on
+#   sensor.house_cleaning       when the cleaner comes, from any event
+#                               mentioning "clean" (like "🧹 House Cleaning"):
+#                               "Tomorrow" from 5 PM the evening before,
+#                               "Today" until noon on the day, else "Nothing"
+#     when (attribute)          that visit's start time, or "All day"
 #   sensor.kitchen_agenda       the number of events today and the next 4 days
 #     days (attribute)          those 5 days, each as {date, label, short,
 #                               events: [{when, summary}]}, including days
@@ -58,6 +63,19 @@
               'night': night,
               'day': as_datetime(night).strftime('%A'),
               'items': ns.by_date[d] | unique | list
+            }] %}
+          {% endfor %}
+          {{ out.list }}
+        # House cleaning visits: {date, when (start time, or "All day")}.
+        cleanings: >-
+          {% set out = namespace(list=[]) %}
+          {% for e in cal['calendar.kitchen_calendar'].events
+               if 'clean' in e.summary | lower %}
+            {% set st = e.start | string %}
+            {% set out.list = out.list + [{
+              'date': st[:10],
+              'when': 'All day' if st | length == 10
+                      else (as_datetime(st) | as_local).strftime('%-I:%M %p')
             }] %}
           {% endfor %}
           {{ out.list }}
@@ -107,6 +125,25 @@
       attributes:
         days: >-
           {{ agenda }}
+    - name: House cleaning
+      unique_id: house_cleaning
+      icon: mdi:broom
+      state: >-
+        {% set today = now().date() | string %}
+        {% set tomorrow = (now().date() + timedelta(days=1)) | string %}
+        {% if cleanings | selectattr('date', 'eq', today) | list and now().hour < 12 %}
+          Today
+        {% elif cleanings | selectattr('date', 'eq', tomorrow) | list and now().hour >= 17 %}
+          Tomorrow
+        {% else %}
+          Nothing
+        {% endif %}
+      attributes:
+        when: >-
+          {% set today = now().date() | string %}
+          {% set tomorrow = (now().date() + timedelta(days=1)) | string %}
+          {% set t = cleanings | selectattr('date', 'eq', today if now().hour < 12 else tomorrow) | list %}
+          {{ t[0]['when'] if t else '' }}
     - name: Bins tonight
       unique_id: bins_tonight
       icon: mdi:trash-can
