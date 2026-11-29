@@ -6,11 +6,13 @@
 # DAY event is the pickup. Every 15 minutes this reads the next 8 days of events
 # and sets:
 #   sensor.bins_tonight         what goes out tonight: "Trash", "Recycling",
-#                               "Trash and recycling", or "None"
+#                               "Trash and recycling", or "Nothing"
 #     upcoming (attribute)      the bin nights after today, as a list of
 #                               {date, day, kind, items}
 #   sensor.bins_pickup_today    what's picked up today: same values, but
-#                               "None" from noon on
+#                               "Nothing" from noon on
+# ("Nothing", not "None": Home Assistant parses a template's result into a
+# native value, so "None" would become an empty, unknown state.)
 - triggers:
     - trigger: time_pattern
       minutes: /15
@@ -62,7 +64,7 @@
         {% if t %}
           {{ t[0]['items'] | join(' and ') | lower | capitalize }}
         {% else %}
-          None
+          Nothing
         {% endif %}
       attributes:
         upcoming: >-
@@ -77,5 +79,32 @@
         {% if t and now().hour < 12 %}
           {{ t[0]['items'] | join(' and ') | lower | capitalize }}
         {% else %}
-          None
+          Nothing
         {% endif %}
+
+# The Envoy's lifetime production and consumption in kWh, as the source for
+# the daily meters in configuration.yaml (utility_meter). The Envoy's own
+# "energy ... today" and "last seven days" sensors report the lifetime totals
+# instead (seen 2026-11-28: production today 14,678.487 kWh = lifetime
+# 14.678487 MWh), so the wall dashboard uses the meters instead.
+# availability keeps a brief Envoy dropout from reading as 0, which a
+# total_increasing sensor would treat as a meter reset.
+- sensor:
+    - name: Solar lifetime production
+      unique_id: solar_lifetime_production_kwh
+      unit_of_measurement: kWh
+      device_class: energy
+      state_class: total_increasing
+      availability: >-
+        {{ has_value('sensor.envoy_202404006355_lifetime_energy_production') }}
+      state: >-
+        {{ (states('sensor.envoy_202404006355_lifetime_energy_production') | float * 1000) | round(3) }}
+    - name: House lifetime consumption
+      unique_id: house_lifetime_consumption_kwh
+      unit_of_measurement: kWh
+      device_class: energy
+      state_class: total_increasing
+      availability: >-
+        {{ has_value('sensor.envoy_202404006355_lifetime_energy_consumption') }}
+      state: >-
+        {{ (states('sensor.envoy_202404006355_lifetime_energy_consumption') | float * 1000) | round(3) }}
