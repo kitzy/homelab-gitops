@@ -3,8 +3,7 @@
 # 1080 x 1920 CSS px with no way to scroll, so everything has to fit on one
 # screen. A single panel view, top to bottom: clock, banners (bin nights and
 # pickup mornings, house cleaning), weather (now and the next 12 hours, then
-# 7 days), solar, energy tiles, the last 24 hours, the week's bin nights,
-# the next 5 days.
+# 7 days), solar, energy tiles, the last 24 hours, the next 5 days.
 #
 # Registered in configuration.yaml (lovelace: dashboards: dashboard-wall).
 # YAML-mode dashboards can't be edited in the UI: change this file in a PR.
@@ -164,18 +163,7 @@ views:
               - entity: sensor.envoy_202404006355_current_power_consumption
                 name: House
 
-          # --- Bin nights this week and the next 5 days ----------------------
-          - type: markdown
-            text_only: true
-            content: |-
-              {% set up = state_attr('sensor.bins_tonight', 'upcoming') or [] %}
-              {% if up %}
-              <b>Bin nights:</b> {% for n in up -%}
-              {{ n['day'] }}: {{ n['items'] | join(' and ') | lower }}{{ ' · ' if not loop.last }}
-              {%- endfor %}
-              {% else %}
-              No bin nights in the next week.
-              {% endif %}
+          # --- The next 5 days ------------------------------------------------
           # The next 5 days from the kitchen calendar, laid out like Google
           # Calendar's week view: a column per day, headed by the weekday and
           # date (today's date in blue), with events as colored chips. Empty

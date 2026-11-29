@@ -9,9 +9,6 @@
 #                               before a pickup: "Trash", "Recycling",
 #                               "Trash and recycling", or "Nothing" (also
 #                               before 5 PM)
-#     upcoming (attribute)      the bin nights after tonight, as a list of
-#                               {date (the pickup), night, day (the night's
-#                               weekday), items}
 #   sensor.bins_pickup_today    what's picked up today: same values, but
 #                               "Nothing" from noon on
 #   sensor.house_cleaning       when the cleaner comes, from any event
@@ -154,9 +151,6 @@
         {% else %}
           Nothing
         {% endif %}
-      attributes:
-        upcoming: >-
-          {{ bins | selectattr('night', 'gt', now().date() | string) | list }}
     - name: Bins pickup today
       unique_id: bins_pickup_today
       icon: mdi:truck
