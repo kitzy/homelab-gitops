@@ -40,6 +40,27 @@ the result.
   them.
 - The database, logs, and caches.
 
+## UI or git?
+
+Home Assistant mostly decides: what its UI writes to `.storage/` is managed in
+the UI, and what it reads from YAML files belongs in git. In short, connect
+things in the UI and describe what they do in git.
+
+| Managed in the UI | Managed in git (`config/`) |
+|-------------------|----------------------------|
+| Integrations added under **Settings → Devices & services**, and their credentials (most integrations, for example Electricity Maps) | Automations, scripts and scenes (build them in the UI editor if you like, then pull them in) |
+| Devices, entities and areas: names, icons, rooms | Blueprints |
+| Users, people, zones, and core settings such as network, location and units | Integrations whose docs configure them in `configuration.yaml`: YAML template sensors, `command_line`, `rest`, `shell_command`, `utility_meter`, and so on |
+| Dashboards in the default storage mode | Helpers declared in YAML (`input_boolean:`, `input_number:`, ...) |
+| Helpers created in the UI | Packages, if related YAML gets grouped by feature |
+| Add-ons and their options | |
+
+To check a specific integration, open its page on home-assistant.io. If it only
+says it can be added through the UI and shows no `configuration.yaml` example,
+it's UI only. If it shows a YAML example, it can live here. When an integration
+supports both, prefer YAML for settings you want reviewed and versioned, and the
+UI for anything holding credentials or device pairing.
+
 ## How changes ship
 
 | Step | What happens |
