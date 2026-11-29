@@ -1,8 +1,9 @@
 ---
-# Wall dashboard for the vertical 27-inch display (1440 x 2560 portrait).
-# A single panel view, so the stack fills the full width, top to bottom:
-# bin banners (bin nights, and pickup mornings until noon), time and current
-# weather, solar, forecast, the week's bin nights, calendar.
+# Wall dashboard for the vertical 27-inch display. The kiosk renders it at
+# 1080 x 1920 CSS px with no way to scroll, so everything has to fit on one
+# screen. A single panel view, top to bottom: bin banners (bin nights, and
+# pickup mornings until noon), clock and weather, solar, energy tiles, the
+# last 24 hours, the week's bin nights, calendar.
 #
 # Registered in configuration.yaml (lovelace: dashboards: dashboard-wall).
 # YAML-mode dashboards can't be edited in the UI: change this file in a PR.
@@ -14,8 +15,8 @@ views:
     cards:
       - type: vertical-stack
         cards:
-          # --- Bin night banner: only shows on the night bins go out ------
-          # sensor.bins_tonight comes from templates.yaml.
+          # --- Bin banners: bin nights, and pickup mornings until noon -----
+          # sensor.bins_* come from templates.yaml.
           - type: conditional
             conditions:
               - condition: state
@@ -30,11 +31,9 @@ views:
               content: |-
                 {% set t = states('sensor.bins_tonight') %}
                 <ha-alert alert-type="{{ 'success' if t == 'Recycling' else 'warning' }}">
-                <h1>{{ '♻️' if t == 'Recycling' else '🗑️' }}
-                {{ t }} {{ 'go' if ' and ' in t else 'goes' }} out tonight</h1>
+                <h2>{{ '♻️' if t == 'Recycling' else '🗑️' }}
+                {{ t }} {{ 'go' if ' and ' in t else 'goes' }} out tonight</h2>
                 </ha-alert>
-
-          # --- Pickup banner: pickup days, until noon ---------------------
           - type: conditional
             conditions:
               - condition: state
@@ -49,32 +48,29 @@ views:
               content: |-
                 {% set t = states('sensor.bins_pickup_today') %}
                 <ha-alert alert-type="{{ 'success' if t == 'Recycling' else 'warning' }}">
-                <h1>🚛 {{ t }} pickup today</h1>
+                <h2>🚛 {{ t }} pickup today</h2>
                 </ha-alert>
 
-          # --- Time and current conditions --------------------------------
+          # --- Clock and weather --------------------------------------------
           - type: horizontal-stack
             cards:
               - type: markdown
                 text_only: true
                 content: |-
                   # {{ now().strftime('%-I:%M') }}
-                  ## {{ now().strftime('%A, %B %-d') }}
+                  ### {{ now().strftime('%A, %B %-d') }}
               - type: weather-forecast
                 entity: weather.home
+                forecast_type: daily
                 show_current: true
-                show_forecast: false
+                show_forecast: true
 
-          # --- Solar ------------------------------------------------------
-          - type: heading
-            heading: Solar
-            heading_style: title
-            icon: mdi:solar-power-variant
+          # --- Solar ----------------------------------------------------------
           - type: horizontal-stack
             cards:
               - type: gauge
                 entity: sensor.envoy_202404006355_current_power_production
-                name: Producing now
+                name: Solar producing now
                 unit: kW
                 min: 0
                 max: 12
@@ -83,76 +79,61 @@ views:
                   green: 6
                   yellow: 2
                   red: 0
-              - type: vertical-stack
-                cards:
-                  - type: tile
-                    entity: sensor.envoy_202404006355_current_net_power_consumption
-                    name: Grid (+ importing, − exporting)
-                    icon: mdi:transmission-tower
-                  - type: tile
-                    entity: sensor.envoy_202404006355_current_power_consumption
-                    name: House using now
-                    icon: mdi:home-lightning-bolt
-                  - type: tile
-                    entity: sensor.solar_produced_today
-                    name: Produced today
-                    icon: mdi:solar-power
-                    color: amber
-                  - type: tile
-                    entity: sensor.house_used_today
-                    name: Used today
-                    icon: mdi:home-import-outline
-          - type: energy-distribution
-            link_dashboard: true
+              - type: energy-distribution
+                link_dashboard: false
+          - type: grid
+            columns: 5
+            square: false
+            cards:
+              - type: tile
+                entity: sensor.envoy_202404006355_current_net_power_consumption
+                name: Grid (+ in, − out)
+                icon: mdi:transmission-tower
+                vertical: true
+              - type: tile
+                entity: sensor.envoy_202404006355_current_power_consumption
+                name: House now
+                icon: mdi:home-lightning-bolt
+                vertical: true
+              - type: tile
+                entity: sensor.solar_produced_today
+                name: Produced today
+                icon: mdi:solar-power
+                color: amber
+                vertical: true
+              - type: tile
+                entity: sensor.house_used_today
+                name: Used today
+                icon: mdi:home-import-outline
+                vertical: true
+              - type: tile
+                entity: sensor.electricity_maps_co2_intensity
+                name: Grid carbon
+                icon: mdi:molecule-co2
+                vertical: true
           - type: history-graph
-            title: Production and use, last 24 hours
             hours_to_show: 24
             entities:
               - entity: sensor.envoy_202404006355_current_power_production
                 name: Solar
               - entity: sensor.envoy_202404006355_current_power_consumption
                 name: House
-              - entity: sensor.electricity_maps_co2_intensity
-                name: Grid carbon intensity
 
-          # --- Forecast ---------------------------------------------------
-          - type: heading
-            heading: Forecast
-            heading_style: title
-            icon: mdi:weather-partly-cloudy
-          - type: weather-forecast
-            entity: weather.home
-            forecast_type: hourly
-            show_current: false
-            show_forecast: true
-          - type: weather-forecast
-            entity: weather.home
-            forecast_type: daily
-            show_current: false
-            show_forecast: true
-
-          # --- Bin nights this week ---------------------------------------
-          - type: heading
-            heading: Bin nights
-            heading_style: title
-            icon: mdi:trash-can
+          # --- Bin nights this week and the calendar ------------------------
           - type: markdown
             text_only: true
             content: |-
               {% set up = state_attr('sensor.bins_tonight', 'upcoming') or [] %}
-              {% for n in up %}
-              <ha-alert alert-type="{{ 'success' if n['items'] == ['Recycling'] else 'warning' }}">
-              <h2>{{ n['day'] }}: {{ n['items'] | join(' and ') | lower | capitalize }} out</h2>
+              {% if up %}
+              <ha-alert alert-type="info">
+              <b>Bin nights:</b>
+              {% for n in up -%}
+              {{ n['day'] }}: {{ n['items'] | join(' and ') | lower }}{{ ' · ' if not loop.last }}
+              {%- endfor %}
               </ha-alert>
               {% else %}
               No bin nights in the next week.
-              {% endfor %}
-
-          # --- Calendar ---------------------------------------------------
-          - type: heading
-            heading: Coming up
-            heading_style: title
-            icon: mdi:calendar
+              {% endif %}
           - type: calendar
             initial_view: listWeek
             entities:
