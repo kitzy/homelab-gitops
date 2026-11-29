@@ -52,6 +52,7 @@ things in the UI and describe what they do in git.
 | Devices, entities and areas: names, icons, rooms | Blueprints |
 | Users, people, zones, and core settings such as network, location and units | Integrations whose docs configure them in `configuration.yaml`: YAML template sensors, `command_line`, `rest`, `shell_command`, `utility_meter`, and so on |
 | Dashboards in the default storage mode | Helpers declared in YAML (`input_boolean:`, `input_number:`, ...) |
+| | YAML-mode dashboards in `config/dashboards/`, registered under `lovelace: dashboards:` in `configuration.yaml` (read-only in the UI) |
 | Helpers created in the UI | Packages, if related YAML gets grouped by feature |
 | Add-ons and their options | |
 
