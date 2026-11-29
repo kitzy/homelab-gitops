@@ -11,11 +11,12 @@ wall:
     dark:
       warning-color: "#c08a5b"
 
-# For the wall dashboard's 5-day calendar card only (theme: wall-chips on that
-# card). Its events are ha-alert boxes used as colored chips; this hides the
-# alerts' icons (the warning triangle, info circle and check), since the chips
-# carry their own emoji. Both sizes are needed: the alert's icon box, and the
-# icon inside it. The card has no other icons, so nothing else is affected.
+# For the wall dashboard's bin banners and 5-day calendar card (theme:
+# wall-chips on those cards). They use ha-alert boxes as colored banners and
+# chips; this hides the alerts' icons (the warning triangle, info circle and
+# check), since they carry their own emoji. Both sizes are needed: the alert's
+# icon box, and the icon inside it. Those cards have no other icons, so
+# nothing else is affected.
 wall-chips:
   modes:
     light:
