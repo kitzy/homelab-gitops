@@ -1,1 +1,40 @@
-[]
+- id: grid_carbon_intensity_alert
+  alias: Grid carbon intensity alert
+  description: >-
+    Notifies Deimos when the grid's carbon intensity (Electricity Maps) stays
+    low for 30 minutes, a good time to run the dishwasher or laundry or charge,
+    and again when it stays high. Daytime only. The thresholds are starting
+    points for the PJM grid; tune them once there's a few weeks of history.
+  mode: single
+  triggers:
+    - trigger: numeric_state
+      entity_id: sensor.electricity_maps_co2_intensity
+      below: 300
+      for:
+        minutes: 30
+      id: clean
+    - trigger: numeric_state
+      entity_id: sensor.electricity_maps_co2_intensity
+      above: 450
+      for:
+        minutes: 30
+      id: dirty
+  conditions:
+    - condition: time
+      after: "07:00:00"
+      before: "22:00:00"
+  actions:
+    - action: notify.deimos
+      data:
+        title: >-
+          {{ 'Grid is clean right now' if trigger.id == 'clean'
+             else 'Grid is dirty right now' }}
+        message: >-
+          {{ states('sensor.electricity_maps_co2_intensity') | float(0) | round(0) | int }}
+          gCO2eq/kWh,
+          {{ states('sensor.electricity_maps_grid_fossil_fuel_percentage') | float(0) | round(0) | int }}%
+          fossil.
+          {{ 'Good time for the dishwasher, laundry or charging.' if trigger.id == 'clean'
+             else 'Hold off on big loads if you can.' }}
+        data:
+          tag: grid-carbon
