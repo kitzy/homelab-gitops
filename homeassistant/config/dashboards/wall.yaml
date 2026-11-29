@@ -4,7 +4,7 @@
 # screen. A single panel view, top to bottom: bin banners (bin nights, and
 # pickup mornings until noon), clock, weather (now and the next 12 hours,
 # then 7 days), solar, energy tiles, the last 24 hours, the week's bin
-# nights, calendar.
+# nights, the next 5 days.
 #
 # Registered in configuration.yaml (lovelace: dashboards: dashboard-wall).
 # YAML-mode dashboards can't be edited in the UI: change this file in a PR.
@@ -128,7 +128,7 @@ views:
               - entity: sensor.envoy_202404006355_current_power_consumption
                 name: House
 
-          # --- Bin nights this week and the calendar ------------------------
+          # --- Bin nights this week and the next 5 days ----------------------
           - type: markdown
             text_only: true
             content: |-
@@ -143,7 +143,37 @@ views:
               {% else %}
               No bin nights in the next week.
               {% endif %}
-          - type: calendar
-            initial_view: listWeek
-            entities:
-              - calendar.kitchen_calendar
+          # The next 5 days from the kitchen calendar, laid out like Google
+          # Calendar's week view: a column per day, headed by the weekday and
+          # date (today's date in blue), with events as colored chips. Empty
+          # days still get their column. The markdown card strips style
+          # attributes, so the chips are ha-alert boxes: trash orange,
+          # recycling green, everything else blue.
+          # sensor.kitchen_agenda comes from templates.yaml.
+          - type: markdown
+            text_only: true
+            content: |-
+              {% set days = state_attr('sensor.kitchen_agenda', 'days') or [] %}
+              <table width="100%"><tr>
+              {% for d in days -%}
+              {% set dt = as_datetime(d['date']) -%}
+              <td width="20%" align="center" valign="top"><small>{{ dt.strftime('%a') | upper }}</small><br>
+              {%- if loop.first -%}
+              <font color="#8ab4f8"><big><big><big><b>{{ dt.strftime('%-d') }}</b></big></big></big></font>
+              {%- else -%}
+              <big><big><big>{{ dt.strftime('%-d') }}</big></big></big>
+              {%- endif -%}
+              </td>
+              {% endfor %}
+              </tr><tr>
+              {% for d in days -%}
+              <td valign="top">
+              {%- for e in d['events'] -%}
+              {% set s = e['summary'] | lower -%}
+              <ha-alert alert-type="{{ 'warning' if 'trash' in s else ('success' if 'recycl' in s else 'info') }}">
+              {{- e['summary'] }}{% if e['when'] != 'All day' %}<br><small>{{ e['when'] }}</small>{% endif -%}
+              </ha-alert>
+              {%- endfor -%}
+              </td>
+              {% endfor %}
+              </tr></table>
