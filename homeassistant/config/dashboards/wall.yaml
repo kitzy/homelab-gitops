@@ -54,10 +54,13 @@ views:
 
           # --- Clock and weather: now and the next 12 hours, then 7 days ----
           # Full width, because forecast_slots items share the card's width.
+          # The markdown card strips style attributes, so size comes from
+          # nested <big> tags (each one step larger).
           - type: markdown
             text_only: true
             content: >-
-              ## {{ now().strftime('%-I:%M') }} · {{ now().strftime('%A, %B %-d') }}
+              <h1><big><big><big>{{ now().strftime('%-I:%M') }}</big></big></big>
+              &nbsp; <big>{{ now().strftime('%A, %B %-d') }}</big></h1>
           - type: weather-forecast
             entity: weather.home
             forecast_type: hourly
