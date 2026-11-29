@@ -2,8 +2,9 @@
 # Wall dashboard for the vertical 27-inch display. The kiosk renders it at
 # 1080 x 1920 CSS px with no way to scroll, so everything has to fit on one
 # screen. A single panel view, top to bottom: bin banners (bin nights, and
-# pickup mornings until noon), clock and weather, solar, energy tiles, the
-# last 24 hours, the week's bin nights, calendar.
+# pickup mornings until noon), clock, weather (now and the next 12 hours,
+# then 7 days), solar, energy tiles, the last 24 hours, the week's bin
+# nights, calendar.
 #
 # Registered in configuration.yaml (lovelace: dashboards: dashboard-wall).
 # YAML-mode dashboards can't be edited in the UI: change this file in a PR.
@@ -51,19 +52,24 @@ views:
                 <h2>🚛 {{ t }} pickup today</h2>
                 </ha-alert>
 
-          # --- Clock and weather --------------------------------------------
-          - type: horizontal-stack
-            cards:
-              - type: markdown
-                text_only: true
-                content: |-
-                  # {{ now().strftime('%-I:%M') }}
-                  ### {{ now().strftime('%A, %B %-d') }}
-              - type: weather-forecast
-                entity: weather.home
-                forecast_type: daily
-                show_current: true
-                show_forecast: true
+          # --- Clock and weather: now and the next 12 hours, then 7 days ----
+          # Full width, because forecast_slots items share the card's width.
+          - type: markdown
+            text_only: true
+            content: >-
+              ## {{ now().strftime('%-I:%M') }} · {{ now().strftime('%A, %B %-d') }}
+          - type: weather-forecast
+            entity: weather.home
+            forecast_type: hourly
+            forecast_slots: 12
+            show_current: true
+            show_forecast: true
+          - type: weather-forecast
+            entity: weather.home
+            forecast_type: daily
+            forecast_slots: 7
+            show_current: false
+            show_forecast: true
 
           # --- Solar ----------------------------------------------------------
           - type: horizontal-stack
