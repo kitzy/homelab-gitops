@@ -1,7 +1,7 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
   "extends": ["config:recommended"],
-  "enabledManagers": ["custom.regex", "dockerfile", "terraform"],
+  "enabledManagers": ["custom.regex", "dockerfile", "github-actions", "terraform"],
   "dockerfile": {
     "managerFilePatterns": ["/^do/backup/Dockerfile$/"]
   },
@@ -66,6 +66,12 @@
       "matchManagers": ["terraform"],
       "matchDepTypes": ["required_version"],
       "enabled": false
+    },
+    {
+      "description": "Actions in .github/workflows/: one grouped PR for all action updates, so a runtime change (such as the Node 20 deprecation) lands in one place. Major tags only (actions/checkout@v7), no digest pinning.",
+      "matchManagers": ["github-actions"],
+      "groupName": "GitHub Actions",
+      "labels": ["github-actions"]
     }
   ]
 }
