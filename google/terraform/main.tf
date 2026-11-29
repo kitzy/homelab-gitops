@@ -11,6 +11,7 @@ locals {
 resource "google_project_service" "this" {
   for_each = toset([
     "admin.googleapis.com",                # Admin SDK: Fleet's directory sync
+    "calendar-json.googleapis.com",        # Google Calendar: Home Assistant's calendar integration
     "cloudresourcemanager.googleapis.com", # project IAM
     "iam.googleapis.com",                  # service accounts
     "iamcredentials.googleapis.com",       # CI impersonation tokens
