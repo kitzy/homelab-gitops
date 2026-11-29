@@ -84,7 +84,7 @@ views:
                 name: Solar producing now
                 unit: kW
                 min: 0
-                max: 12
+                max: 8
                 needle: true
                 # Explicit colors: the wall theme makes the "warning" color
                 # brown, which severity's yellow band would pick up.
