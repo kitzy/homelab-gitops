@@ -84,16 +84,16 @@ views:
                 name: Solar producing now
                 unit: kW
                 min: 0
-                max: 12
+                max: 8
                 needle: true
                 # Explicit colors: the wall theme makes the "warning" color
                 # brown, which severity's yellow band would pick up.
                 segments:
                   - from: 0
                     color: "#db4437"
-                  - from: 2
+                  - from: 1.5
                     color: "#ffa600"
-                  - from: 6
+                  - from: 4
                     color: "#43a047"
               - type: energy-distribution
                 link_dashboard: false
