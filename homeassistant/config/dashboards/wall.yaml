@@ -20,7 +20,10 @@ views:
             conditions:
               - condition: state
                 entity: sensor.bins_tonight
-                state_not: None
+                state_not:
+                  - Nothing
+                  - unknown
+                  - unavailable
             card:
               type: markdown
               text_only: true
@@ -36,7 +39,10 @@ views:
             conditions:
               - condition: state
                 entity: sensor.bins_pickup_today
-                state_not: None
+                state_not:
+                  - Nothing
+                  - unknown
+                  - unavailable
             card:
               type: markdown
               text_only: true
@@ -88,12 +94,12 @@ views:
                     name: House using now
                     icon: mdi:home-lightning-bolt
                   - type: tile
-                    entity: sensor.envoy_202404006355_energy_production_today
+                    entity: sensor.solar_produced_today
                     name: Produced today
                     icon: mdi:solar-power
                     color: amber
                   - type: tile
-                    entity: sensor.envoy_202404006355_energy_consumption_today
+                    entity: sensor.house_used_today
                     name: Used today
                     icon: mdi:home-import-outline
           - type: energy-distribution

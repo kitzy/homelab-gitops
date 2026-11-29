@@ -32,6 +32,22 @@ lovelace:
       show_in_sidebar: true
       require_admin: false
 
+# Today's solar production and house consumption, reset at local midnight.
+# Fed by the kWh lifetime sensors in templates.yaml, because the Envoy's own
+# "today" sensors report lifetime totals. They start counting when first
+# created, so the first day only covers the time since then.
+utility_meter:
+  solar_produced_today:
+    name: Solar produced today
+    unique_id: solar_produced_today
+    source: sensor.solar_lifetime_production
+    cycle: daily
+  house_used_today:
+    name: House used today
+    unique_id: house_used_today
+    source: sensor.house_lifetime_consumption
+    cycle: daily
+
 automation: !include automations.yaml
 template: !include templates.yaml
 script: !include scripts.yaml
