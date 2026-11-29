@@ -11,6 +11,10 @@
 #                               {date, day, kind, items}
 #   sensor.bins_pickup_today    what's picked up today: same values, but
 #                               "Nothing" from noon on
+#   sensor.kitchen_agenda       the number of events today and the next 4 days
+#     days (attribute)          those 5 days, each as {date, label, short,
+#                               events: [{when, summary}]}, including days
+#                               with no events, for the wall dashboard
 # ("Nothing", not "None": Home Assistant parses a template's result into a
 # native value, so "None" would become an empty, unknown state.)
 - triggers:
@@ -54,7 +58,52 @@
             }] %}
           {% endfor %}
           {{ out.list }}
+        # Today and the next 4 days, each with the events that touch it.
+        # All-day events end on the day after their last day (exclusive); a
+        # timed event ending exactly at midnight doesn't count for that day.
+        agenda: >-
+          {% set out = namespace(list=[]) %}
+          {% for i in range(5) %}
+            {% set d = (now().date() + timedelta(days=i)) | string %}
+            {% set ev = namespace(list=[]) %}
+            {% for e in cal['calendar.kitchen_calendar'].events %}
+              {% set st = e.start | string %}
+              {% set en = e.end | string %}
+              {% set all_day = st | length == 10 %}
+              {% set sd = st[:10] %}
+              {% set ed = en[:10] %}
+              {% if not all_day and en[11:19] == '00:00:00' and ed > sd %}
+                {% set ed = (as_datetime(ed) - timedelta(days=1)).date() | string %}
+              {% endif %}
+              {% set covers = (sd <= d and d < ed) if all_day else (sd <= d and d <= ed) %}
+              {% if covers %}
+                {% if all_day %}
+                  {% set when = 'All day' %}
+                {% elif sd == d %}
+                  {% set when = (as_datetime(st) | as_local).strftime('%-I:%M %p') %}
+                {% else %}
+                  {% set when = 'Continues' %}
+                {% endif %}
+                {% set ev.list = ev.list + [{'when': when, 'summary': e.summary}] %}
+              {% endif %}
+            {% endfor %}
+            {% set out.list = out.list + [{
+              'date': d,
+              'label': 'Today' if i == 0 else ('Tomorrow' if i == 1 else as_datetime(d).strftime('%A')),
+              'short': as_datetime(d).strftime('%b %-d'),
+              'events': ev.list
+            }] %}
+          {% endfor %}
+          {{ out.list }}
   sensor:
+    - name: Kitchen agenda
+      unique_id: kitchen_agenda
+      icon: mdi:calendar-week
+      state: >-
+        {{ agenda | map(attribute='events') | map('count') | sum }}
+      attributes:
+        days: >-
+          {{ agenda }}
     - name: Bins tonight
       unique_id: bins_tonight
       icon: mdi:trash-can

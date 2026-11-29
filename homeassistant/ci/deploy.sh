@@ -103,8 +103,11 @@ if [[ "$RESTART" == always ]]; then
   rssh 'ha core restart'
 else
   : "${HA_TOKEN:?HA_TOKEN is needed to reload without a restart}"
-  log "Reloading YAML (homeassistant.reload_all)"
-  printf '%s\n' "$HA_TOKEN" | rssh "read -r t && curl -fsS -m 60 -o /dev/null -X POST \
-    -H \"Authorization: Bearer \$t\" $API_URL/api/services/homeassistant/reload_all"
+  log "Reloading YAML (homeassistant.reload_all, frontend.reload_themes)"
+  # reload_all covers each integration's "reload" service; themes have their
+  # own, frontend.reload_themes, so call it too for changes under themes/.
+  printf '%s\n' "$HA_TOKEN" | rssh "read -r t && for s in homeassistant/reload_all frontend/reload_themes; do
+    curl -fsS -m 60 -o /dev/null -X POST -H \"Authorization: Bearer \$t\" $API_URL/api/services/\$s || exit 1
+  done"
 fi
 log "Deployed $(git rev-parse --short HEAD)"

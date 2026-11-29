@@ -4,7 +4,7 @@
 # screen. A single panel view, top to bottom: bin banners (bin nights, and
 # pickup mornings until noon), clock, weather (now and the next 12 hours,
 # then 7 days), solar, energy tiles, the last 24 hours, the week's bin
-# nights, calendar.
+# nights, the next 5 days.
 #
 # Registered in configuration.yaml (lovelace: dashboards: dashboard-wall).
 # YAML-mode dashboards can't be edited in the UI: change this file in a PR.
@@ -13,6 +13,8 @@ views:
   - title: Wall
     path: wall
     type: panel
+    # themes/wall.yaml: brown "warning" color for trash.
+    theme: wall
     cards:
       - type: vertical-stack
         cards:
@@ -31,7 +33,7 @@ views:
               text_only: true
               content: |-
                 {% set t = states('sensor.bins_tonight') %}
-                <ha-alert alert-type="{{ 'success' if t == 'Recycling' else 'warning' }}">
+                <ha-alert alert-type="{{ 'info' if t == 'Recycling' else 'warning' }}">
                 <h2>{{ '♻️' if t == 'Recycling' else '🗑️' }}
                 {{ t }} {{ 'go' if ' and ' in t else 'goes' }} out tonight</h2>
                 </ha-alert>
@@ -48,16 +50,19 @@ views:
               text_only: true
               content: |-
                 {% set t = states('sensor.bins_pickup_today') %}
-                <ha-alert alert-type="{{ 'success' if t == 'Recycling' else 'warning' }}">
-                <h2>🚛 {{ t }} pickup today</h2>
+                <ha-alert alert-type="{{ 'info' if t == 'Recycling' else 'warning' }}">
+                <h2>🚛 {{ '♻️' if t == 'Recycling' else '🗑️' }} {{ t }} pickup today</h2>
                 </ha-alert>
 
           # --- Clock and weather: now and the next 12 hours, then 7 days ----
           # Full width, because forecast_slots items share the card's width.
+          # The markdown card strips style attributes, so size comes from
+          # nested <big> tags (each one step larger).
           - type: markdown
             text_only: true
             content: >-
-              ## {{ now().strftime('%-I:%M') }} · {{ now().strftime('%A, %B %-d') }}
+              <h1><big><big><big>{{ now().strftime('%-I:%M') }}</big></big></big>
+              &nbsp; <big>{{ now().strftime('%A, %B %-d') }}</big></h1>
           - type: weather-forecast
             entity: weather.home
             forecast_type: hourly
@@ -81,10 +86,15 @@ views:
                 min: 0
                 max: 12
                 needle: true
-                severity:
-                  green: 6
-                  yellow: 2
-                  red: 0
+                # Explicit colors: the wall theme makes the "warning" color
+                # brown, which severity's yellow band would pick up.
+                segments:
+                  - from: 0
+                    color: "#db4437"
+                  - from: 2
+                    color: "#ffa600"
+                  - from: 6
+                    color: "#43a047"
               - type: energy-distribution
                 link_dashboard: false
           - type: grid
@@ -125,22 +135,54 @@ views:
               - entity: sensor.envoy_202404006355_current_power_consumption
                 name: House
 
-          # --- Bin nights this week and the calendar ------------------------
+          # --- Bin nights this week and the next 5 days ----------------------
           - type: markdown
             text_only: true
             content: |-
               {% set up = state_attr('sensor.bins_tonight', 'upcoming') or [] %}
               {% if up %}
-              <ha-alert alert-type="info">
-              <b>Bin nights:</b>
-              {% for n in up -%}
+              <b>Bin nights:</b> {% for n in up -%}
               {{ n['day'] }}: {{ n['items'] | join(' and ') | lower }}{{ ' · ' if not loop.last }}
               {%- endfor %}
-              </ha-alert>
               {% else %}
               No bin nights in the next week.
               {% endif %}
-          - type: calendar
-            initial_view: listWeek
-            entities:
-              - calendar.kitchen_calendar
+          # The next 5 days from the kitchen calendar, laid out like Google
+          # Calendar's week view: a column per day, headed by the weekday and
+          # date (today's date in blue), with events as colored chips. Empty
+          # days still get their column. The markdown card strips style
+          # attributes, so the chips are ha-alert boxes: trash brown
+          # (warning, recolored by themes/wall.yaml), recycling blue (info),
+          # everything else green (success).
+          # sensor.kitchen_agenda comes from templates.yaml. The wall-chips
+          # theme (themes/wall.yaml) hides the alerts' icons in this card.
+          - type: markdown
+            text_only: true
+            theme: wall-chips
+            content: |-
+              {% set days = state_attr('sensor.kitchen_agenda', 'days') or [] %}
+              <table width="100%"><tr>
+              {% for d in days -%}
+              {% set dt = as_datetime(d['date']) -%}
+              <td width="20%" align="center" valign="top"><small>{{ dt.strftime('%a') | upper }}</small><br>
+              {%- if loop.first -%}
+              <font color="#8ab4f8"><big><big><big><b>{{ dt.strftime('%-d') }}</b></big></big></big></font>
+              {%- else -%}
+              <big><big><big>{{ dt.strftime('%-d') }}</big></big></big>
+              {%- endif -%}
+              </td>
+              {% endfor %}
+              </tr><tr>
+              {% for d in days -%}
+              <td valign="top">
+              {%- for e in d['events'] -%}
+              {% set s = e['summary'] | lower -%}
+              {% set kind = 'trash' if 'trash' in s else ('recycling' if 'recycl' in s else '') -%}
+              <ha-alert alert-type="{{ {'trash': 'warning', 'recycling': 'info'}.get(kind, 'success') }}">
+              {{- {'trash': '🗑️ ', 'recycling': '♻️ '}.get(kind, '') }}{{ e['summary'] }}
+              {%- if e['when'] != 'All day' %}<br><small>{{ e['when'] }}</small>{% endif -%}
+              </ha-alert>
+              {%- endfor -%}
+              </td>
+              {% endfor %}
+              </tr></table>
