@@ -36,6 +36,23 @@ lovelace:
       show_in_sidebar: true
       require_admin: false
 
+# History. Home Assistant runs from a 1 TB NVMe drive (Pi 5), so keep a year
+# of detailed history (states, events, 5-minute statistics) instead of the
+# default 10 days; hourly long-term statistics are kept forever regardless.
+# At about 18,500 state rows a day (Nov 2026) a year is roughly 2-4 GB.
+# The Envoy's "energy ... today" and "last seven days" sensors are excluded:
+# they report lifetime totals instead (see templates.yaml), so they're wrong,
+# and they were about a fifth of all rows. The dashboard uses the daily meters
+# below instead.
+recorder:
+  purge_keep_days: 365
+  exclude:
+    entities:
+      - sensor.envoy_202404006355_energy_production_today
+      - sensor.envoy_202404006355_energy_consumption_today
+      - sensor.envoy_202404006355_energy_production_last_seven_days
+      - sensor.envoy_202404006355_energy_consumption_last_seven_days
+
 # Today's solar production and house consumption, reset at local midnight.
 # Fed by the kWh lifetime sensors in templates.yaml, because the Envoy's own
 # "today" sensors report lifetime totals. They start counting when first
