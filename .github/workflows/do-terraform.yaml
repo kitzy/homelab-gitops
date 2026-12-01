@@ -152,6 +152,34 @@ jobs:
         if: github.event_name == 'pull_request' && steps.plan.outputs.exitcode != '0'
         run: exit 1
 
+      # Fleet's migrations must run with Fleet stopped (see MIGRATIONS in
+      # do/terraform/app.tf). When a push changes the Fleet image tag, apply
+      # maintenance mode first: that swaps the fleet service to a placeholder,
+      # and the provider waits for the deploy, so the fleet-migrate pre-deploy
+      # job in the apply below migrates while Fleet is offline. var.maintenance
+      # defaults to false, so that apply brings Fleet back on the new version.
+      - name: Take Fleet offline if the Fleet image changed
+        if: github.event_name == 'push'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ steps.op-secrets.outputs.CLOUDFLARE_API_TOKEN }}
+          TF_VAR_cloudflare_account_id: ${{ steps.op-secrets.outputs.CLOUDFLARE_ACCOUNT_ID }}
+          DIGITALOCEAN_TOKEN: ${{ steps.op-secrets.outputs.DIGITALOCEAN_TOKEN }}
+          BEFORE: ${{ github.event.before }}
+        run: |
+          if [ -z "$BEFORE" ] || [ "$BEFORE" = 0000000000000000000000000000000000000000 ]; then
+            echo "No base commit for this push; skipping the maintenance window"
+            exit 0
+          fi
+          # Fleet's tags are vX.Y.Z or rc-{minor,patch}-fleet-vX.Y.Z (see
+          # renovate.json). The other tags in app.tf have no leading v.
+          if ! git diff "$BEFORE" HEAD -- app.tf \
+               | grep -qE '^\+[[:space:]]*tag[[:space:]]*=[[:space:]]*"(rc-(minor|patch)-fleet-)?v[0-9]'; then
+            echo "Fleet image tag unchanged; no maintenance window needed"
+            exit 0
+          fi
+          echo "Fleet image tag changed; taking Fleet offline before migrating"
+          terraform apply -auto-approve -input=false -var maintenance=true
+
       - name: Terraform apply
         if: github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')
         env:
