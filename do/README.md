@@ -81,8 +81,18 @@ Renovate opens a PR per image update (`renovate.json`): Fleet follows the
 release-candidate channel, everything else stable releases. Merging the PR
 applies it.
 
-- **Fleet** migrates its database in the `fleet-migrate` pre-deploy job
-  before the new version serves traffic.
+- **Fleet** goes offline to migrate, because Fleet's migrations are documented
+  to run with every instance shut down. When a push changes the Fleet image
+  tag, the workflow first applies `maintenance=true`: that serves a maintenance
+  page and swaps the `fleet` service to a busybox placeholder, which is the
+  only way to stop the Fleet process (App Platform's `instance_count` has a
+  minimum of 1, and maintenance mode alone only turns traffic away at the
+  edge). The apply that follows deploys the new tag, so the `fleet-migrate`
+  pre-deploy job migrates with Fleet stopped, and Fleet returns on the new
+  version. Expect 5-10 minutes of downtime. Pushes that do not change the Fleet
+  tag skip the first apply, so nothing else bounces Fleet. If a migration
+  fails, the apply fails with it and the placeholder stays up: fix the cause
+  and re-run the workflow, or restore the database (see Backups).
 - **Backup worker** (`do/backup/Dockerfile`): the workflow forces a rebuild
   when `do/backup/` changes; App Platform otherwise reuses the old build.
 

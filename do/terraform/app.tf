@@ -23,6 +23,17 @@
 #   - Healthchecks.io pings are off (HC_ENABLED).
 #   - The backup worker runs its nightly job once on every deploy.
 #
+# MIGRATIONS. Fleet's documented upgrade order is: bring Fleet offline, migrate,
+# then serve the new version ("all Fleet instances need to be shut down during
+# the migration process"). App Platform cannot stop a component: instance_count
+# has a minimum of 1, and maintenance mode only turns traffic away at the edge,
+# which would leave Fleet's own scheduled jobs running against a migrating
+# database. So var.maintenance swaps the fleet service to a placeholder image,
+# which is the only way to stop the Fleet process. The provider blocks until a
+# deploy is live, so an upgrade is two applies and CI runs them in order: the
+# first takes Fleet offline, the second deploys the new tag, whose fleet-migrate
+# pre-deploy job migrates while Fleet is stopped. See do-terraform.yaml.
+#
 # ENV VARS. App Platform stores SECRET values encrypted and returns only the
 # ciphertext, so the provider always sees them as changed and every apply
 # would redeploy every app. Therefore:
@@ -59,6 +70,18 @@ locals {
     # renovate: datasource=docker depName=fleetdm/fleet
     tag = "rc-minor-fleet-v5.0.0"
   }
+
+  # What the fleet service runs while var.maintenance is true (see MIGRATIONS
+  # above). busybox's httpd serves /healthz so the component passes the same
+  # health check, and nothing else in the container touches the database.
+  maintenance_image = {
+    registry   = "library"
+    repository = "busybox"
+    # renovate: datasource=docker depName=busybox
+    tag = "1.38.0-musl"
+  }
+  maintenance_cmd = "sh -c 'mkdir -p /tmp/www && echo ok > /tmp/www/healthz && exec httpd -f -p 8080 -h /tmp/www'"
+
   # Writes the CA to a file and execs the command. Runs under /bin/sh.
   # format() fills the last %s; %%s is printf's literal %s.
   fleet_cmd = "sh -c 'printf \"%%s\\n\" \"$FLEET_MYSQL_CA_PEM\" > /tmp/mysql-ca.pem && exec fleet %s'"
@@ -142,6 +165,12 @@ resource "digitalocean_app" "fleet" {
     }
     alert {
       rule = "DOMAIN_FAILED"
+    }
+
+    # Turns traffic away at the edge while Fleet is stopped. On its own this
+    # would not stop Fleet, which is what the placeholder below is for.
+    maintenance {
+      enabled = var.maintenance
     }
 
     domain {
@@ -229,13 +258,13 @@ resource "digitalocean_app" "fleet" {
       instance_size_slug = "apps-s-1vcpu-1gb-fixed"
       instance_count     = 1
       http_port          = 8080
-      run_command        = format(local.fleet_cmd, "serve")
+      run_command        = var.maintenance ? local.maintenance_cmd : format(local.fleet_cmd, "serve")
 
       image {
         registry_type = "DOCKER_HUB"
-        registry      = local.fleet_image.registry
-        repository    = local.fleet_image.repository
-        tag           = local.fleet_image.tag
+        registry      = var.maintenance ? local.maintenance_image.registry : local.fleet_image.registry
+        repository    = var.maintenance ? local.maintenance_image.repository : local.fleet_image.repository
+        tag           = var.maintenance ? local.maintenance_image.tag : local.fleet_image.tag
       }
 
       health_check {
