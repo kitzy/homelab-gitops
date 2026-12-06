@@ -2,8 +2,8 @@
 # Wall dashboard for the vertical 27-inch display. The kiosk renders it at
 # 1080 x 1920 CSS px with no way to scroll, so everything has to fit on one
 # screen. A single panel view, top to bottom: clock, banners (bin nights and
-# pickup mornings, house cleaning), weather (now and the next 12 hours, then
-# 7 days), solar, energy tiles, the last 24 hours, the next 5 days.
+# pickup mornings, house cleaning), the next 5 days, weather (now and the next
+# 12 hours, then 7 days), solar, energy tiles, the last 24 hours.
 #
 # Registered in configuration.yaml (lovelace: dashboards: dashboard-wall).
 # YAML-mode dashboards can't be edited in the UI: change this file in a PR.
@@ -89,6 +89,48 @@ views:
                 <h2>🧹 House cleaning {{ t | lower }}{{ ' at ' ~ w if w and w != 'All day' }}</h2>
                 </ha-alert>
 
+          # --- The next 5 days ------------------------------------------------
+          # The next 5 days from the kitchen calendar, laid out like Google
+          # Calendar's week view: a column per day, headed by the weekday and
+          # date (today's date in blue), with events as colored chips. Empty
+          # days still get their column. Event titles carry their own emoji
+          # (🗑️ Trash Day, ♻️ Recycling Day). The markdown card strips style
+          # attributes, so the chips are ha-alert boxes: trash brown
+          # (warning, recolored by themes/wall.yaml), recycling blue (info),
+          # everything else green (success).
+          # sensor.kitchen_agenda comes from templates.yaml. The wall-chips
+          # theme (themes/wall.yaml) hides the alerts' icons in this card.
+          - type: markdown
+            text_only: true
+            theme: wall-chips
+            content: |-
+              {% set days = state_attr('sensor.kitchen_agenda', 'days') or [] %}
+              <table width="100%"><tr>
+              {% for d in days -%}
+              {% set dt = as_datetime(d['date']) -%}
+              <td width="20%" align="center" valign="top"><small>{{ dt.strftime('%a') | upper }}</small><br>
+              {%- if loop.first -%}
+              <font color="#8ab4f8"><big><big><big><b>{{ dt.strftime('%-d') }}</b></big></big></big></font>
+              {%- else -%}
+              <big><big><big>{{ dt.strftime('%-d') }}</big></big></big>
+              {%- endif -%}
+              </td>
+              {% endfor %}
+              </tr><tr>
+              {% for d in days -%}
+              <td valign="top">
+              {%- for e in d['events'] -%}
+              {% set s = e['summary'] | lower -%}
+              {% set kind = 'trash' if 'trash' in s else ('recycling' if 'recycl' in s else '') -%}
+              <ha-alert alert-type="{{ {'trash': 'warning', 'recycling': 'info'}.get(kind, 'success') }}">
+              {{- e['summary'] }}
+              {%- if e['when'] != 'All day' %}<br><small>{{ e['when'] }}</small>{% endif -%}
+              </ha-alert>
+              {%- endfor -%}
+              </td>
+              {% endfor %}
+              </tr></table>
+
           # --- Weather: now and the next 12 hours, then 7 days --------------
           # Full width, because forecast_slots items share the card's width.
           - type: weather-forecast
@@ -162,45 +204,3 @@ views:
                 name: Solar
               - entity: sensor.envoy_202404006355_current_power_consumption
                 name: House
-
-          # --- The next 5 days ------------------------------------------------
-          # The next 5 days from the kitchen calendar, laid out like Google
-          # Calendar's week view: a column per day, headed by the weekday and
-          # date (today's date in blue), with events as colored chips. Empty
-          # days still get their column. Event titles carry their own emoji
-          # (🗑️ Trash Day, ♻️ Recycling Day). The markdown card strips style
-          # attributes, so the chips are ha-alert boxes: trash brown
-          # (warning, recolored by themes/wall.yaml), recycling blue (info),
-          # everything else green (success).
-          # sensor.kitchen_agenda comes from templates.yaml. The wall-chips
-          # theme (themes/wall.yaml) hides the alerts' icons in this card.
-          - type: markdown
-            text_only: true
-            theme: wall-chips
-            content: |-
-              {% set days = state_attr('sensor.kitchen_agenda', 'days') or [] %}
-              <table width="100%"><tr>
-              {% for d in days -%}
-              {% set dt = as_datetime(d['date']) -%}
-              <td width="20%" align="center" valign="top"><small>{{ dt.strftime('%a') | upper }}</small><br>
-              {%- if loop.first -%}
-              <font color="#8ab4f8"><big><big><big><b>{{ dt.strftime('%-d') }}</b></big></big></big></font>
-              {%- else -%}
-              <big><big><big>{{ dt.strftime('%-d') }}</big></big></big>
-              {%- endif -%}
-              </td>
-              {% endfor %}
-              </tr><tr>
-              {% for d in days -%}
-              <td valign="top">
-              {%- for e in d['events'] -%}
-              {% set s = e['summary'] | lower -%}
-              {% set kind = 'trash' if 'trash' in s else ('recycling' if 'recycl' in s else '') -%}
-              <ha-alert alert-type="{{ {'trash': 'warning', 'recycling': 'info'}.get(kind, 'success') }}">
-              {{- e['summary'] }}
-              {%- if e['when'] != 'All day' %}<br><small>{{ e['when'] }}</small>{% endif -%}
-              </ha-alert>
-              {%- endfor -%}
-              </td>
-              {% endfor %}
-              </tr></table>
