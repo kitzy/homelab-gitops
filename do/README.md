@@ -21,6 +21,7 @@ Two App Platform apps, so each deploys, fails and rolls back on its own.
 | `fleet` | `fleet` | service, port 8080 | apps-s-1vcpu-1gb-fixed |
 | | `fleet-migrate` | PRE_DEPLOY job (`fleet prepare db`) | apps-s-1vcpu-0.5gb |
 | | `redis` | internal service, port 6379 | apps-s-1vcpu-0.5gb |
+| | `fleet-vulns` | worker, `fleet vuln_processing` hourly | apps-s-1vcpu-1gb-fixed |
 | `backups` | `backup` | worker built from `do/backup/` | apps-s-1vcpu-0.5gb |
 
 Database: `fleet-mysql` (MySQL 8.4, database and user `fleet`),

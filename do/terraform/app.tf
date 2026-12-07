@@ -1,5 +1,6 @@
-# Two App Platform apps: fleet (with Redis and the migration job) and
-# backups. Separate apps deploy, fail and roll back independently, and the
+# Two App Platform apps: fleet (with Redis, the vulnerability worker and the
+# migration job) and backups. Separate apps deploy, fail and roll back
+# independently, and the
 # database firewall admits only the apps that use the database. (Authentik
 # was a third app until 2026-11-19; Fleet's SSO and IdP data now come from
 # Google Workspace, see google/README.md.)
@@ -86,6 +87,15 @@ locals {
   # format() fills the last %s; %%s is printf's literal %s.
   fleet_cmd = "sh -c 'printf \"%%s\\n\" \"$FLEET_MYSQL_CA_PEM\" > /tmp/mysql-ca.pem && exec fleet %s'"
 
+  # The fleet-vulns worker: one vulnerability pass an hour. App Platform has
+  # scheduled jobs, but the provider can't declare them yet
+  # (terraform-provider-digitalocean#1571), so a worker loops instead. A
+  # failed pass is logged and retried on the next one.
+  fleet_vulns_cmd = "sh -c 'printf \"%s\\n\" \"$FLEET_MYSQL_CA_PEM\" > /tmp/mysql-ca.pem && while true; do fleet vuln_processing; sleep 3600; done'"
+  # What fleet-vulns runs while var.maintenance is true: nothing that touches
+  # the database.
+  maintenance_worker_cmd = "sleep 2147483647"
+
   fleet_mysql_env = {
     FLEET_MYSQL_ADDRESS  = "$${fleet-mysql.HOSTNAME}:$${fleet-mysql.PORT}"
     FLEET_MYSQL_USERNAME = "$${fleet-mysql.USERNAME}"
@@ -105,8 +115,14 @@ locals {
     FLEET_VULNERABILITIES_DATABASES_PATH          = "/tmp/vulndb"
     FLEET_VULNERABILITIES_PERIODICITY             = "1h"
     FLEET_VULNERABILITIES_CURRENT_INSTANCE_CHECKS = "yes"
-    FLEET_OSQUERY_HOST_IDENTIFIER                 = "uuid"
-    FLEET_OSQUERY_LABEL_UPDATE_INTERVAL           = "1m"
+    # Vulnerability processing runs in the fleet-vulns worker, not here (the
+    # settings above are still shown in Fleet's UI). Its databases took a large
+    # share of this container's small local disk (2-4 GiB, no volumes), which
+    # software installer downloads also stream to. Installers of about 440 MB
+    # filled it, and App Platform restarted Fleet mid-download.
+    FLEET_VULNERABILITIES_DISABLE_SCHEDULE = "true"
+    FLEET_OSQUERY_HOST_IDENTIFIER          = "uuid"
+    FLEET_OSQUERY_LABEL_UPDATE_INTERVAL    = "1m"
     }, local.rehearsal ? {} : {
     # Software installers, icons, bootstrap packages and org logos in R2.
     # The key pair is app-level SECRET env. Region must be set, or Fleet asks
@@ -114,6 +130,11 @@ locals {
     FLEET_S3_SOFTWARE_INSTALLERS_BUCKET       = cloudflare_r2_bucket.fleet_installers.name
     FLEET_S3_SOFTWARE_INSTALLERS_ENDPOINT_URL = "https://${var.cloudflare_account_id}.r2.cloudflarestorage.com"
     FLEET_S3_SOFTWARE_INSTALLERS_REGION       = "auto"
+  })
+
+  fleet_vulns_env = merge(local.fleet_mysql_env, {
+    FLEET_LOGGING_JSON                   = "true"
+    FLEET_VULNERABILITIES_DATABASES_PATH = "/tmp/vulndb"
   })
 
   backup_env = {
@@ -278,6 +299,31 @@ resource "digitalocean_app" "fleet" {
 
       dynamic "env" {
         for_each = local.fleet_server_env
+        content {
+          key   = env.key
+          value = env.value
+          scope = "RUN_TIME"
+          type  = "GENERAL"
+        }
+      }
+    }
+
+    # Vulnerability processing, on its own disk (see fleet_server_env).
+    worker {
+      name               = "fleet-vulns"
+      instance_size_slug = "apps-s-1vcpu-1gb-fixed"
+      instance_count     = 1
+      run_command        = var.maintenance ? local.maintenance_worker_cmd : local.fleet_vulns_cmd
+
+      image {
+        registry_type = "DOCKER_HUB"
+        registry      = var.maintenance ? local.maintenance_image.registry : local.fleet_image.registry
+        repository    = var.maintenance ? local.maintenance_image.repository : local.fleet_image.repository
+        tag           = var.maintenance ? local.maintenance_image.tag : local.fleet_image.tag
+      }
+
+      dynamic "env" {
+        for_each = local.fleet_vulns_env
         content {
           key   = env.key
           value = env.value
