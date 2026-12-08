@@ -49,6 +49,8 @@ def load_defined_records(zone_data, zone_name, global_tunnels):
         rtype = rec["type"].upper()
         if rtype in ("NS", "SOA"):
             continue
+        if "providers" in rec and "cloudflare" not in rec["providers"]:
+            continue
         
         name = rec["name"]
         # Normalize FQDN
