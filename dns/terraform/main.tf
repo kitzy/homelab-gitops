@@ -93,7 +93,6 @@ locals {
         set_identifier = try(r.set_identifier, null)
         routing_policy = try(r.routing_policy, null)
       } if upper(r.type) != "NS" && upper(r.type) != "SOA" && upper(r.type) != "TUNNEL" # Exclude NS, SOA, and TUNNEL
-      && contains(try(r.providers, ["route53"]), "route53")                             # A record can be limited to some of the zone's providers
     ]
   ])
 
@@ -110,7 +109,6 @@ locals {
         ] : try(r.values, [])
         proxied = try(r.proxied, false)                                                 # Default to DNS only (false) if not specified
       } if upper(r.type) != "NS" && upper(r.type) != "SOA" && upper(r.type) != "TUNNEL" # Exclude NS, SOA, and TUNNEL
-      && contains(try(r.providers, ["cloudflare"]), "cloudflare")                       # A record can be limited to some of the zone's providers
     ]
   ])
 

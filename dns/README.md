@@ -346,7 +346,6 @@ Each entry under `records:` supports the following keys:
 | `ttl` | yes | Time to live in seconds |
 | `values` | conditional | List of record values (not used for TUNNEL type) |
 | `tunnel` | conditional | Tunnel configuration object (required for TUNNEL type) |
-| `providers` | no | Limit this record to some of the zone's providers, e.g. `["cloudflare"]`. Defaults to all of them. Use it for a CNAME at the zone apex, which Cloudflare flattens but Route 53 rejects. |
 | `proxied` | no | Enable Cloudflare proxy (orange cloud). Defaults to `false` (DNS only). Only applicable for Cloudflare zones. |
 | `set_identifier` | no | Identifier for routing policies (Route53 only) |
 | `routing_policy` | no | Object describing a routing policy (Route53 only) |

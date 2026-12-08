@@ -14,8 +14,6 @@ def load_defined_records(zone_data, zone_name):
         rtype = rec["type"].upper()
         if rtype in ("NS", "SOA"):
             continue
-        if "providers" in rec and "route53" not in rec["providers"]:
-            continue
         name = rec["name"]
         fqdn = name if name == zone_name or name.endswith("." + zone_name) else f"{name}.{zone_name}"
         set_id = rec.get("set_identifier")

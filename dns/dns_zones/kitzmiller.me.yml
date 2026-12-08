@@ -1,6 +1,5 @@
 zone_name: "kitzmiller.me"
 providers:
-  - route53
   - cloudflare
 records:
   - name: "kitzmiller.me"
@@ -17,8 +16,6 @@ records:
   - name: "kitzmiller.me"
     ttl: 300
     type: CNAME
-    # Route 53 doesn't allow a CNAME at the zone apex; Cloudflare flattens it.
-    providers: ["cloudflare"]
     values:
       - "home.kitzy.net"
   - name: "kitzmiller.me"
