@@ -203,6 +203,13 @@ def main():
         
         # Load defined records
         defined, tunnel_hostnames = load_defined_records(zone_data, zone_name, global_tunnels)
+
+        # Records another system writes (e.g. dynamic DNS) are never deleted
+        external = set()
+        for rec in zone_data.get("externally_managed", []):
+            name = rec["name"]
+            fqdn = name if name == zone_name or name.endswith("." + zone_name) else f"{name}.{zone_name}"
+            external.add((fqdn, rec["type"].upper()))
         
         if debug:
             print(f"\n  Defined records ({len(defined)}):")
@@ -232,6 +239,9 @@ def main():
             
             name = record["name"]
             record_id = record["id"]
+
+            if (name, rtype) in external:
+                continue
             
             # Check if this record is defined in our configuration
             should_delete = False

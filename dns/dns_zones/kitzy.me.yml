@@ -1,6 +1,5 @@
 zone_name: "kitzy.me"
 providers:
-  - route53
   - cloudflare
 records:
   - name: "kitzy.me"
@@ -11,14 +10,14 @@ records:
       - "ullis.ns.cloudflare.com"
   - name: "*"
     ttl: 300
-    type: A
+    type: CNAME
     values:
-      - "100.34.107.84"
+      - "home.kitzy.net"
   - name: "kitzy.me"
     ttl: 300
-    type: A
+    type: CNAME
     values:
-      - "100.34.107.84"
+      - "home.kitzy.net"
   - name: "kitzy.me"
     type: "MX"
     ttl: 300

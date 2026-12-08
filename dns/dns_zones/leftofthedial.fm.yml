@@ -1,20 +1,19 @@
 zone_name: "leftofthedial.fm"
 providers:
-  - route53
   - cloudflare
 records:
 
   - name: "*"
     ttl: 300
-    type: A
+    type: CNAME
     values:
-      - "100.34.107.84"
+      - "home.kitzy.net"
 
   - name: "leftofthedial.fm"
     ttl: 300
-    type: A
+    type: CNAME
     values:
-      - "100.34.107.84"
+      - "home.kitzy.net"
 
   - name: "podcast"
     type: "A"

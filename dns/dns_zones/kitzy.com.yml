@@ -28,9 +28,9 @@ records:
     proxied: true
   - name: "*"
     ttl: 1
-    type: A
+    type: CNAME
     values:
-      - "100.34.107.84"
+      - "home.kitzy.net"
     proxied: true
   - name: "kitzy.com"
     type: "MX"
