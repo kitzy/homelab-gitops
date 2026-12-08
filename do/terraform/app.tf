@@ -69,7 +69,7 @@ locals {
     registry   = "fleetdm"
     repository = "fleet"
     # renovate: datasource=docker depName=fleetdm/fleet
-    tag = "rc-minor-fleet-v5.0.0"
+    tag = "v5.0.0"
   }
 
   # What the fleet service runs while var.maintenance is true (see MIGRATIONS
