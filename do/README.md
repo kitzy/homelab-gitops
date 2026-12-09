@@ -63,9 +63,10 @@ Secrets come from the 1Password `GitHub` vault:
 | `Tofu State` | R2 state access keys and the state encryption passphrase |
 | `Cloudflare R2 Terraform` | R2 bucket management (Workers R2 Storage Read + Write only) |
 | `DigitalOcean API Token` | DigitalOcean (team Homelab) |
-| `homelab-do app secrets` | Fleet private key and license, Windows MDM WSTEP certificate and key, restic password, Healthchecks URLs (copies of the Homelab vault values) |
+| `homelab-do app secrets` | Fleet private key and license, restic password, Healthchecks URLs (copies of the Homelab vault values) |
 | `R2 backups homelab-do` | Backup worker's S3 keys, scoped to `kitzy-homelab-backups` |
 | `Fleet R2 homelab-do` | Fleet's S3 keys, scoped to `kitzy-fleet-installers` |
+| `Fleet Secrets` | Fleet's Windows MDM WSTEP certificate and key |
 
 ## R2 buckets
 
