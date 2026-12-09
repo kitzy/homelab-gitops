@@ -66,7 +66,7 @@ Secrets come from the 1Password `GitHub` vault:
 | `homelab-do app secrets` | Fleet private key and license, restic password, Healthchecks URLs (copies of the Homelab vault values) |
 | `R2 backups homelab-do` | Backup worker's S3 keys, scoped to `kitzy-homelab-backups` |
 | `Fleet R2 homelab-do` | Fleet's S3 keys, scoped to `kitzy-fleet-installers` |
-| `Fleet Secrets` | Fleet's Windows MDM WSTEP certificate and key |
+| `FleetSecrets` | Fleet's Windows MDM WSTEP certificate and key |
 
 ## R2 buckets
 

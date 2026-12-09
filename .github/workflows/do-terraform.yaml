@@ -73,8 +73,8 @@ jobs:
           TF_VAR_state_passphrase: op://GitHub/Tofu State/passphrase
           TF_VAR_fleet_server_private_key: op://GitHub/homelab-do app secrets/FLEET_SERVER_PRIVATE_KEY
           TF_VAR_fleet_license_key: op://GitHub/homelab-do app secrets/FLEET_LICENSE_KEY
-          TF_VAR_fleet_mdm_windows_wstep_identity_cert: op://GitHub/Fleet Secrets/FLEET_MDM_WINDOWS_WSTEP_IDENTITY_CERT_BYTES
-          TF_VAR_fleet_mdm_windows_wstep_identity_key: op://GitHub/Fleet Secrets/FLEET_MDM_WINDOWS_WSTEP_IDENTITY_KEY_BYTES
+          TF_VAR_fleet_mdm_windows_wstep_identity_cert: op://GitHub/FleetSecrets/FLEET_MDM_WINDOWS_WSTEP_IDENTITY_CERT_BYTES
+          TF_VAR_fleet_mdm_windows_wstep_identity_key: op://GitHub/FleetSecrets/FLEET_MDM_WINDOWS_WSTEP_IDENTITY_KEY_BYTES
           TF_VAR_restic_password: op://GitHub/homelab-do app secrets/RESTIC_PASSWORD
           TF_VAR_hc_backup_url: op://GitHub/homelab-do app secrets/HC_BACKUP_URL
           TF_VAR_hc_check_url: op://GitHub/homelab-do app secrets/HC_CHECK_URL
