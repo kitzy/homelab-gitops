@@ -22,6 +22,17 @@ variable "fleet_license_key" {
   sensitive = true
 }
 
+variable "fleet_mdm_windows_wstep_identity_cert" {
+  description = "Windows MDM WSTEP certificate, PEM. Fleet needs it and the key to turn on Windows MDM."
+  type        = string
+  sensitive   = true
+}
+
+variable "fleet_mdm_windows_wstep_identity_key" {
+  type      = string
+  sensitive = true
+}
+
 
 variable "restic_password" {
   type      = string
