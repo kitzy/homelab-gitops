@@ -44,7 +44,7 @@ jobs:
     env:
       # Keep in step with the version on the Pi.
       # renovate: datasource=docker depName=ghcr.io/home-assistant/home-assistant
-      HA_VERSION: "2026.12.1"
+      HA_VERSION: "2026.12.2"
     steps:
       - name: Checkout repository
         uses: actions/checkout@v7
