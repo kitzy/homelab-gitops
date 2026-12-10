@@ -73,6 +73,9 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ steps.op-secrets.outputs.CLOUDFLARE_ACCOUNT_ID }}
           STATE_ACCESS_KEY_ID: ${{ steps.op-secrets.outputs.STATE_ACCESS_KEY_ID }}
           STATE_SECRET_ACCESS_KEY: ${{ steps.op-secrets.outputs.STATE_SECRET_ACCESS_KEY }}
+          # init and validate evaluate the encryption block, so they need the
+          # passphrase too, not just plan and apply.
+          TF_VAR_state_passphrase: ${{ steps.op-secrets.outputs.STATE_PASSPHRASE }}
         run: |
           tofu init -input=false \
             -backend-config="endpoints={s3=\"https://${CLOUDFLARE_ACCOUNT_ID}.r2.cloudflarestorage.com\"}" \
@@ -80,6 +83,8 @@ jobs:
             -backend-config="secret_key=${STATE_SECRET_ACCESS_KEY}"
 
       - name: OpenTofu validate
+        env:
+          TF_VAR_state_passphrase: ${{ steps.op-secrets.outputs.STATE_PASSPHRASE }}
         run: tofu validate
 
       - name: OpenTofu plan
