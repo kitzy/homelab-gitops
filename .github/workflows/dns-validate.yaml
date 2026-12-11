@@ -116,24 +116,29 @@ jobs:
           TF_VAR_CLOUDFLARE_API_TOKEN: ${{ steps.op-secrets.outputs.CLOUDFLARE_API_TOKEN }}
           TF_VAR_CLOUDFLARE_ACCOUNT_ID: ${{ steps.op-secrets.outputs.CLOUDFLARE_ACCOUNT_ID }}
           TF_VAR_state_passphrase: ${{ steps.op-secrets.outputs.STATE_PASSPHRASE }}
-        run: tofu plan -no-color -input=false
+        # The plan goes to a file, not through step outputs and env: a large
+        # plan (the 95-resource import, a big zone change) overflows the env
+        # the comment step's node process can start with.
+        run: |
+          set +e
+          tofu plan -no-color -input=false > "$RUNNER_TEMP/plan.txt" 2>&1
+          code=$?
+          cat "$RUNNER_TEMP/plan.txt"
+          exit $code
 
       - name: Comment plan on PR
         uses: actions/github-script@v9
-        env:
-          PLAN_STDOUT: ${{ steps.plan.outputs.stdout }}
-          PLAN_STDERR: ${{ steps.plan.outputs.stderr }}
         with:
           script: |
+            const fs = require('fs');
             const marker = '<!-- dns-terraform-plan -->';
-            const stdout = process.env.PLAN_STDOUT || '';
-            const stderr = process.env.PLAN_STDERR || '';
-            const raw = (stderr ? stdout + '\n' + stderr : stdout).trim() || '(no output)';
+            const file = `${process.env.RUNNER_TEMP}/plan.txt`;
+            const raw = (fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : '').trim() || '(no output)';
             const max = 60000;
             const plan = raw.length > max
               ? raw.slice(0, max) + '\n\n... output truncated; see the workflow run logs for the full plan.'
               : raw;
-            const ok = '${{ steps.plan.outputs.exitcode }}' === '0';
+            const ok = '${{ steps.plan.outcome }}' === 'success';
             const body = [
               marker,
               `## DNS OpenTofu plan ${ok ? '📋' : '❌'}`,
@@ -172,5 +177,5 @@ jobs:
             }
 
       - name: Fail if plan errored
-        if: steps.plan.outputs.exitcode != '0'
+        if: steps.plan.outcome != 'success'
         run: exit 1
