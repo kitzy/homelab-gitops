@@ -1,6 +1,6 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
-  "extends": ["config:recommended"],
+  "extends": ["config:recommended", "helpers:pinGitHubActionDigests"],
   "enabledManagers": ["custom.regex", "dockerfile", "github-actions", "terraform"],
   "dockerfile": {
     "managerFilePatterns": ["/^do/backup/Dockerfile$/"]
@@ -68,7 +68,7 @@
       "enabled": false
     },
     {
-      "description": "Actions in .github/workflows/: one grouped PR for all action updates, so a runtime change (such as the Node 20 deprecation) lands in one place. Major tags only (actions/checkout@v7), no digest pinning.",
+      "description": "Actions in .github/workflows/: one grouped PR for all action updates, so a runtime change (such as the Node 20 deprecation) lands in one place. Pinned to commit SHAs with a `# vX.Y.Z` comment (helpers:pinGitHubActionDigests), because the workflows hand these actions a 1Password token that reads the whole GitHub vault: a moved tag must not change the code that runs. Renovate updates the SHA and the comment together.",
       "matchManagers": ["github-actions"],
       "groupName": "GitHub Actions",
       "labels": ["github-actions"]
