@@ -98,7 +98,7 @@ Manage domain-wide delegation > Add new. A super admin must do this.
 | Setting | Value |
 | --- | --- |
 | `sso_settings` | `entity_id: fleet`, `idp_name: Google`, `metadata: '${SSO_METADATA}'` |
-| `integrations.google_workspace` | `api_key_json` from `op://GitHub/Fleet Google Workspace/service_account_json`, domain `kitzy.com`, impersonating `admin-kitzy@kitzy.com` |
+| `integrations.google_workspace` | `api_key_json` from `op://GitHub/Fleet Google Workspace/service_account_json`, domain `kitzy.com`, impersonating a Workspace super admin account |
 
 Fleet syncs the directory every 5 minutes and ignores SCIM while the Google
 Workspace integration is configured.
