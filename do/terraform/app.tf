@@ -152,14 +152,30 @@ locals {
     BACKUP_RUN_ON_START = local.rehearsal ? "true" : "false"
   }
 
+  # The WSTEP cert and key come out of 1Password on one line, with the PEM
+  # line breaks turned into spaces, and Fleet exits at startup if it can't
+  # parse them. Rebuild the PEM: keep the BEGIN/END type, put each base64
+  # chunk on its own line. Already well-formed PEM passes through unchanged.
+  pem_re = "(?s)^-----BEGIN ([A-Z ]+)-----(.*)-----END [A-Z ]+-----$"
+  wstep_pem = {
+    for k, v in {
+      cert = var.fleet_mdm_windows_wstep_identity_cert
+      key  = var.fleet_mdm_windows_wstep_identity_key
+      } : k => format(
+      "-----BEGIN %[1]s-----\n%[2]s\n-----END %[1]s-----\n",
+      regex(local.pem_re, trimspace(v))[0],
+      join("\n", regexall("\\S+", regex(local.pem_re, trimspace(v))[1])),
+    )
+  }
+
   # App-level SECRET env (see ENV VARS above).
   fleet_secrets = {
     FLEET_SERVER_PRIVATE_KEY                       = var.fleet_server_private_key
     FLEET_LICENSE_KEY                              = var.fleet_license_key
     FLEET_S3_SOFTWARE_INSTALLERS_ACCESS_KEY_ID     = var.fleet_r2_access_key_id
     FLEET_S3_SOFTWARE_INSTALLERS_SECRET_ACCESS_KEY = var.fleet_r2_secret_access_key
-    FLEET_MDM_WINDOWS_WSTEP_IDENTITY_CERT_BYTES    = var.fleet_mdm_windows_wstep_identity_cert
-    FLEET_MDM_WINDOWS_WSTEP_IDENTITY_KEY_BYTES     = var.fleet_mdm_windows_wstep_identity_key
+    FLEET_MDM_WINDOWS_WSTEP_IDENTITY_CERT_BYTES    = local.wstep_pem.cert
+    FLEET_MDM_WINDOWS_WSTEP_IDENTITY_KEY_BYTES     = local.wstep_pem.key
   }
   backup_secrets = {
     RESTIC_PASSWORD       = var.restic_password
