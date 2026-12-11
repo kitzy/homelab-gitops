@@ -23,6 +23,11 @@
 	// Static user groups — none needed yet (single-admin tailnet). Add e.g.
 	// "group:family" here if you ever share specific services with other users.
 
+	// Single-host aliases, for grants that shouldn't cover a whole tag.
+	"hosts": {
+		"homelab-01": "100.107.224.18",
+	},
+
 	"grants": [
 		// ---- Infrastructure management ----------------------------------------
 		// You manage the hypervisors / servers over SSH and the Proxmox web UI.
@@ -30,6 +35,14 @@
 			"src": ["autogroup:member"],
 			"dst": ["tag:server"],
 			"ip":  ["tcp:22", "tcp:8006"],
+		},
+		// homelab-01's media apps, each on its own port over Tailscale Serve
+		// (HTTPS at homelab-01.<tailnet>.ts.net:<port>): qBittorrent 8080,
+		// Sonarr 8989, Radarr 7878, Prowlarr 9696, Bazarr 6767.
+		{
+			"src": ["autogroup:member"],
+			"dst": ["homelab-01"],
+			"ip":  ["tcp:8080", "tcp:8989", "tcp:7878", "tcp:9696", "tcp:6767"],
 		},
 		// Out-of-band KVM (glkvm): SSH + its web console.
 		{
@@ -138,7 +151,7 @@
 		{
 			"src":    "tag:ci",
 			"accept": ["tag:homeassistant:22"],
-			"deny":   ["tag:homeassistant:443", "tag:server:22", "tag:mgmt:443", "tag:router:22"],
+			"deny":   ["tag:homeassistant:443", "tag:server:22", "tag:mgmt:443", "tag:router:22", "homelab-01:8989"],
 		},
 	],
 }
