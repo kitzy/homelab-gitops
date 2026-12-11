@@ -45,13 +45,13 @@ jobs:
         working-directory: do/terraform
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0 # to tell whether do/backup/ changed in this push
 
       - name: Load secrets from 1Password
         id: op-secrets
-        uses: 1password/load-secrets-action@v5
+        uses: 1password/load-secrets-action@55bb48c218ea7595f76ba4566718d9d09d9ab9c8 # v5.0.2
         with:
           export-env: false
         env:
@@ -63,7 +63,7 @@ jobs:
           DIGITALOCEAN_TOKEN: op://GitHub/DigitalOcean API Token/credential
 
       - name: Load app secrets from 1Password
-        uses: 1password/load-secrets-action@v5
+        uses: 1password/load-secrets-action@55bb48c218ea7595f76ba4566718d9d09d9ab9c8 # v5.0.2
         with:
           export-env: true
         env:
@@ -82,7 +82,7 @@ jobs:
           TF_VAR_fleet_r2_secret_access_key: op://GitHub/Fleet R2 homelab-do/FLEET_S3_SOFTWARE_INSTALLERS_SECRET_ACCESS_KEY
 
       - name: Setup OpenTofu
-        uses: opentofu/setup-opentofu@v2
+        uses: opentofu/setup-opentofu@a1320f892987e89d278cc92dc5adc984fb93aca4 # v2.0.2
         with:
           # Exact pin: no silent CLI upgrades. The action checks the binary
           # against the release's published SHA256SUMS.
@@ -120,7 +120,7 @@ jobs:
 
       - name: Comment plan on PR
         if: github.event_name == 'pull_request'
-        uses: actions/github-script@v9
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         env:
           PLAN_STDOUT: ${{ steps.plan.outputs.stdout }}
           PLAN_STDERR: ${{ steps.plan.outputs.stderr }}
