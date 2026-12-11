@@ -309,9 +309,13 @@ resource "digitalocean_app" "fleet" {
     }
 
     # Vulnerability processing, on its own disk (see fleet_server_env).
+    # 2 GB: at 1 GB the hourly scan ran at ~100% memory and restarted several
+    # times a day, and a fresh deploy failed because the worker was killed
+    # inside the health-check window (December 2026). apps-s-1vcpu-2gb is the
+    # smallest 2 GB size; there is no 2 GB "-fixed" variant.
     worker {
       name               = "fleet-vulns"
-      instance_size_slug = "apps-s-1vcpu-1gb-fixed"
+      instance_size_slug = "apps-s-1vcpu-2gb"
       instance_count     = 1
       run_command        = var.maintenance ? local.maintenance_worker_cmd : local.fleet_vulns_cmd
 
