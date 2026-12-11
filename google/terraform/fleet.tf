@@ -11,7 +11,7 @@ resource "google_service_account" "fleet_directory_sync" {
   depends_on   = [google_project_service.this]
 }
 
-# Fleet takes the JSON key. It lands in Terraform state (HCP, encrypted), as
+# Fleet takes the JSON key. It lands in OpenTofu state (encrypted in R2), as
 # the provider documents; rotate by tainting this resource.
 resource "google_service_account_key" "fleet_directory_sync" {
   service_account_id = google_service_account.fleet_directory_sync.name

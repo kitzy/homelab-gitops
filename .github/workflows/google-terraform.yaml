@@ -1,9 +1,10 @@
-name: Google Terraform
+name: Google OpenTofu
 
-# GitOps for the Google Cloud project kitzy-homelab (google/terraform/ Terraform root).
+# GitOps for the Google Cloud project kitzy-homelab (google/terraform/ OpenTofu root).
 #   - Pull requests touching google/terraform/** run fmt/validate/plan (no changes).
 #   - Push to main touching google/terraform/** runs apply.
-# HCP Terraform holds remote state (local execution); secrets come from 1Password.
+# State is encrypted and stored in the R2 bucket kitzy-tofu-state; secrets come
+# from 1Password.
 # Google auth is keyless: workload identity federation (google/terraform/ci.tf).
 
 on:
@@ -25,7 +26,13 @@ on:
 permissions:
   contents: read
   id-token: write # GitHub OIDC token for workload identity federation
-  pull-requests: write # the plan job posts the Terraform plan as a PR comment
+  pull-requests: write # the plan job posts the plan as a PR comment
+
+# One run at a time, so a PR plan never waits on (or races) an apply's lock.
+# Applies are never cancelled midway: that would leave a stale .tflock in R2.
+concurrency:
+  group: google-tofu
+  cancel-in-progress: false
 
 jobs:
   terraform:
@@ -45,7 +52,10 @@ jobs:
           export-env: false
         env:
           OP_SERVICE_ACCOUNT_TOKEN: ${{ secrets.OP_SERVICE_ACCOUNT_TOKEN }}
-          TF_API_TOKEN: op://GitHub/Terraform Cloud/credential
+          STATE_ACCESS_KEY_ID: op://GitHub/Tofu State/access_key_id
+          STATE_SECRET_ACCESS_KEY: op://GitHub/Tofu State/secret_access_key
+          STATE_PASSPHRASE: op://GitHub/Tofu State/passphrase
+          CLOUDFLARE_ACCOUNT_ID: op://GitHub/Cloudflare/account_id
 
       - name: Authenticate to Google Cloud (keyless)
         uses: google-github-actions/auth@v3
@@ -53,25 +63,44 @@ jobs:
           workload_identity_provider: projects/421341155790/locations/global/workloadIdentityPools/github/providers/homelab-gitops
           service_account: terraform@kitzy-homelab.iam.gserviceaccount.com
 
-      - name: Setup Terraform
-        uses: hashicorp/setup-terraform@v4
+      - name: Setup OpenTofu
+        uses: opentofu/setup-opentofu@v2
         with:
-          cli_config_credentials_token: ${{ steps.op-secrets.outputs.TF_API_TOKEN }}
+          # Exact pin: no silent CLI upgrades. The action checks the binary
+          # against the release's published SHA256SUMS.
+          tofu_version: 1.13.11
 
-      - name: Terraform fmt
-        run: terraform fmt -check
+      - name: OpenTofu fmt
+        run: tofu fmt -check
 
-      - name: Terraform init
-        run: terraform init -input=false
+      # R2 credentials go in -backend-config, not AWS_* env vars, so they can
+      # never collide with a provider that reads AWS_* (dns/ uses Route 53).
+      - name: OpenTofu init
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ steps.op-secrets.outputs.CLOUDFLARE_ACCOUNT_ID }}
+          STATE_ACCESS_KEY_ID: ${{ steps.op-secrets.outputs.STATE_ACCESS_KEY_ID }}
+          STATE_SECRET_ACCESS_KEY: ${{ steps.op-secrets.outputs.STATE_SECRET_ACCESS_KEY }}
+          # init and validate evaluate the encryption block, so they need the
+          # passphrase too, not just plan and apply.
+          TF_VAR_state_passphrase: ${{ steps.op-secrets.outputs.STATE_PASSPHRASE }}
+        run: |
+          tofu init -input=false \
+            -backend-config="endpoints={s3=\"https://${CLOUDFLARE_ACCOUNT_ID}.r2.cloudflarestorage.com\"}" \
+            -backend-config="access_key=${STATE_ACCESS_KEY_ID}" \
+            -backend-config="secret_key=${STATE_SECRET_ACCESS_KEY}"
 
-      - name: Terraform validate
-        run: terraform validate
+      - name: OpenTofu validate
+        env:
+          TF_VAR_state_passphrase: ${{ steps.op-secrets.outputs.STATE_PASSPHRASE }}
+        run: tofu validate
 
-      - name: Terraform plan
+      - name: OpenTofu plan
         id: plan
         if: github.event_name == 'pull_request'
         continue-on-error: true # comment the result on the PR before failing on error
-        run: terraform plan -no-color -input=false
+        env:
+          TF_VAR_state_passphrase: ${{ steps.op-secrets.outputs.STATE_PASSPHRASE }}
+        run: tofu plan -no-color -input=false
 
       - name: Comment plan on PR
         if: github.event_name == 'pull_request'
@@ -92,17 +121,17 @@ jobs:
             const ok = '${{ steps.plan.outputs.exitcode }}' === '0';
             const body = [
               marker,
-              `## Google Terraform plan ${ok ? '📋' : '❌'}`,
+              `## Google OpenTofu plan ${ok ? '📋' : '❌'}`,
               '',
               '<details><summary>Show plan</summary>',
               '',
-              '```terraform',
+              '```hcl',
               plan,
               '```',
               '',
               '</details>',
               '',
-              '*Merging to `main` runs `terraform apply`.*',
+              '*Merging to `main` runs `tofu apply`.*',
             ].join('\n');
 
             const { data: comments } = await github.rest.issues.listComments({
@@ -131,6 +160,8 @@ jobs:
         if: github.event_name == 'pull_request' && steps.plan.outputs.exitcode != '0'
         run: exit 1
 
-      - name: Terraform apply
+      - name: OpenTofu apply
         if: github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')
-        run: terraform apply -auto-approve -input=false
+        env:
+          TF_VAR_state_passphrase: ${{ steps.op-secrets.outputs.STATE_PASSPHRASE }}
+        run: tofu apply -auto-approve -input=false

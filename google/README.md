@@ -2,12 +2,16 @@
 
 Google Cloud and Google Workspace pieces of the homelab.
 
-## Terraform (`google/terraform/`)
+## OpenTofu (`google/terraform/`)
 
 Manages the Google Cloud project **`kitzy-homelab`** (number 421341155790,
 organization `kitzy.com`), applied by `.github/workflows/google-terraform.yaml`
-(plan on pull requests, apply on merge). State: HCP workspace
-`homelab-google` (org `kitzy_net`, Local execution mode).
+(plan on pull requests, apply on merge). State is encrypted and stored in the
+Cloudflare R2 bucket `kitzy-tofu-state` (key `google/terraform.tfstate`); the
+setup and how to run OpenTofu locally are in
+[`tailscale/README.md`](../tailscale/README.md#one-time-setup). State moved off
+HCP Terraform in December 2026 (HCSEC-2026-64) and was rebuilt by importing the
+live project (`imports.tf`).
 
 | File | Contents |
 | --- | --- |
@@ -98,6 +102,23 @@ Manage domain-wide delegation > Add new. A super admin must do this.
 
 Fleet syncs the directory every 5 minutes and ignores SCIM while the Google
 Workspace integration is configured.
+
+### Rotating the directory-sync key
+
+The key lives in OpenTofu state. To rotate it, replace the resource, put the
+new key into Fleet, then delete the old one:
+
+1. Run the workflow with `-replace=google_service_account_key.fleet_directory_sync`,
+   or let a plan that creates the key apply (the first apply after the move to
+   R2 does, because the old key was not imported).
+2. Read the new key with `tofu output -raw fleet_directory_sync_key_json`
+   (locally, against the R2 backend) and save it to
+   `op://GitHub/Fleet Google Workspace/service_account_json`.
+3. Redeploy kitzy/fleet-gitops so Fleet picks it up, and check that the next
+   directory sync succeeds.
+4. Delete the old key: `gcloud iam service-accounts keys list
+   --iam-account fleet-directory-sync@kitzy-homelab.iam.gserviceaccount.com`,
+   then `keys delete` every key except the one in state.
 
 ### Users, groups, org units
 

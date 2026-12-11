@@ -6,10 +6,8 @@ locals {
   project_id     = "kitzy-homelab"
   project_number = "421341155790"
   github_repo    = "kitzy/homelab-gitops"
-}
 
-resource "google_project_service" "this" {
-  for_each = toset([
+  project_services = toset([
     "admin.googleapis.com",                # Admin SDK: Fleet's directory sync
     "calendar-json.googleapis.com",        # Google Calendar: Home Assistant's calendar integration
     "cloudresourcemanager.googleapis.com", # project IAM
@@ -17,6 +15,10 @@ resource "google_project_service" "this" {
     "iamcredentials.googleapis.com",       # CI impersonation tokens
     "sts.googleapis.com",                  # workload identity federation
   ])
+}
+
+resource "google_project_service" "this" {
+  for_each = local.project_services
 
   service = each.key
   # Turning an API off could break whatever still uses it; never do it from
