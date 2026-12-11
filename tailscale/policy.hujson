@@ -36,9 +36,10 @@
 			"dst": ["tag:server"],
 			"ip":  ["tcp:22", "tcp:8006"],
 		},
-		// homelab-01's media apps, each on its own port over Tailscale Serve
-		// (HTTPS at homelab-01.<tailnet>.ts.net:<port>): qBittorrent 8080,
-		// Sonarr 8989, Radarr 7878, Prowlarr 9696, Bazarr 6767.
+		// homelab-01's media apps, each on its own port over Tailscale Serve:
+		// HTTPS for qBittorrent 8080, Sonarr 8989 and Bazarr 6767; plain HTTP
+		// for Radarr 7878 and Prowlarr 9696, whose login redirects to http://.
+		// See README.md "Services exposed with Tailscale Serve".
 		{
 			"src": ["autogroup:member"],
 			"dst": ["homelab-01"],
