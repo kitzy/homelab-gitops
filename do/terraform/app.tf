@@ -158,6 +158,8 @@ locals {
     FLEET_LICENSE_KEY                              = var.fleet_license_key
     FLEET_S3_SOFTWARE_INSTALLERS_ACCESS_KEY_ID     = var.fleet_r2_access_key_id
     FLEET_S3_SOFTWARE_INSTALLERS_SECRET_ACCESS_KEY = var.fleet_r2_secret_access_key
+    FLEET_MDM_WINDOWS_WSTEP_IDENTITY_CERT_BYTES    = var.fleet_mdm_windows_wstep_identity_cert
+    FLEET_MDM_WINDOWS_WSTEP_IDENTITY_KEY_BYTES     = var.fleet_mdm_windows_wstep_identity_key
   }
   backup_secrets = {
     RESTIC_PASSWORD       = var.restic_password
