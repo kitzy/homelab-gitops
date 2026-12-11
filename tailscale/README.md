@@ -1,12 +1,12 @@
-# Tailscale (managed with Terraform)
+# Tailscale (managed with OpenTofu)
 
-This directory is a **Terraform root module** that manages the Tailscale tailnet as
+This directory is an **OpenTofu root module** that manages the Tailscale tailnet as
 code — currently the tailnet **policy file** (ACLs, grants, tags, SSH), with DNS,
 auth keys, and device authorization planned (see [Roadmap](#roadmap)).
 
-It follows the same pattern as [`dns/`](../dns/) and [`do/terraform/`](../do/terraform/): **HCP
-Terraform holds the remote state** (local execution mode), and **GitHub Actions** runs
-`plan` on PRs and `apply` on merge. Secrets come from the 1Password `GitHub` vault.
+**State is encrypted and stored in the Cloudflare R2 bucket `kitzy-tofu-state`**
+(key `tailscale/terraform.tfstate`), and **GitHub Actions** runs `plan` on PRs and
+`apply` on merge. Secrets come from the 1Password `GitHub` vault.
 
 > **Scope:** this manages tailnet-wide configuration.
 
@@ -14,12 +14,13 @@ Terraform holds the remote state** (local execution mode), and **GitHub Actions*
 
 | File | Purpose |
 |------|---------|
-| [`terraform.tf`](terraform.tf) | HCP `cloud` backend (org `kitzy_net`, workspace `homelab-tailscale`) + provider versions |
+| [`terraform.tf`](terraform.tf) | R2 `s3` backend, state encryption, provider versions |
 | [`providers.tf`](providers.tf) | Tailscale provider (OAuth via env vars) |
 | [`acl.tf`](acl.tf) | `tailscale_acl` resource — applies `policy.hujson` |
 | [`dns.tf`](dns.tf) | `tailscale_dns_preferences` — MagicDNS (the only DNS setting currently in use) |
 | [`tailnet-settings.tf`](tailnet-settings.tf) | `tailscale_tailnet_settings` — tailnet-wide admin settings; locks ACL editing to GitOps |
 | [`contacts.tf`](contacts.tf) | `tailscale_contacts` — account/support/security contact emails |
+| [`imports.tf`](imports.tf) | One-off `import` blocks that rebuilt state when it moved off HCP (Dec 2026); delete once applied |
 | [`variables.tf`](variables.tf) | Input variables (e.g. `contact_email`, sourced from 1Password — not committed) |
 | [`policy.hujson`](policy.hujson) | The tailnet policy (HuJSON). Source of truth, applied verbatim. |
 
@@ -31,29 +32,35 @@ The workflow lives at [`.github/workflows/tailscale-terraform.yaml`](../.github/
   Edit tailscale/*.tf or policy.hujson
             │
    ┌────────┴─────────┐
-   │   Pull request   │ ──►  GitHub Actions: fmt + validate + `terraform plan`
-   │                  │       (state read from HCP; nothing applied)
+   │   Pull request   │ ──►  GitHub Actions: fmt + validate + `tofu plan`
+   │                  │       (state read from R2; nothing applied)
    └────────┬─────────┘
             │ merge to main
             ▼
-   GitHub Actions: `terraform apply`  ──►  Tailscale API  ──►  live tailnet
+   GitHub Actions: `tofu apply`  ──►  Tailscale API  ──►  live tailnet
                          │
-                         └─ state stored in HCP Terraform (kitzy_net / homelab-tailscale)
+                         └─ encrypted state in R2 (kitzy-tofu-state / tailscale/)
 ```
 
-HCP runs in **local execution mode**: the GitHub Actions runner executes Terraform and
-only uses HCP to store/lock state. Because `policy.hujson` was seeded **verbatim** from
+The runner encrypts state (AES-GCM, key derived from a passphrase) before writing it, so
+the bucket only holds ciphertext, and locks it with a `.tflock` object written through
+R2's conditional writes. Because `policy.hujson` was seeded **verbatim** from
 the live tailnet, the first apply just brings the resource under management and pushes an
 identical policy — a no-op against the tailnet.
 
 ## One-time setup
 
-### 1. Create the HCP workspace (state only)
+### 1. State bucket (shared by every OpenTofu root)
 
-1. In [HCP Terraform](https://app.terraform.io/), under organization **`kitzy_net`**,
-   create a workspace named **`homelab-tailscale`**.
-2. Choose the **CLI-driven** workflow (no VCS connection — GitHub Actions drives runs).
-3. In **Settings → General**, set **Execution Mode: Local** (same as the `dns` workspace).
+Created once by hand and deliberately managed by no state file:
+
+1. `wrangler r2 bucket create kitzy-tofu-state`
+2. Cloudflare dashboard → R2 → **Manage API tokens**: an **Object Read & Write** token
+   scoped to `kitzy-tofu-state` only.
+3. A passphrase for state encryption: `openssl rand -base64 32`.
+
+Keep the passphrase safe: without it the state can't be decrypted, and the only way back
+is re-importing every resource.
 
 ### 2. Create a Tailscale OAuth client
 
@@ -73,18 +80,35 @@ new GitHub secrets needed:
 
 | 1Password reference | Value |
 |---------------------|-------|
-| `op://GitHub/Terraform Cloud/credential` | HCP Terraform API token (a **user/team API token** from HCP → Account settings → Tokens) |
+| `op://GitHub/Tofu State/access_key_id` | R2 token access key ID (step 1) |
+| `op://GitHub/Tofu State/secret_access_key` | R2 token secret access key |
+| `op://GitHub/Tofu State/passphrase` | State encryption passphrase — passed as `TF_VAR_state_passphrase` |
+| `op://GitHub/Cloudflare/account_id` | Cloudflare account ID, used to build the R2 endpoint |
 | `op://GitHub/Tailscale ACL/OAUTH_CLIENT_ID` | Tailscale OAuth Client ID |
 | `op://GitHub/Tailscale ACL/OAUTH_SECRET` | Tailscale OAuth Client Secret |
-| `op://GitHub/Tailscale ACL/contact_email` | Tailnet contact email — passed to Terraform as `TF_VAR_contact_email` (kept out of the repo) |
+| `op://GitHub/Tailscale ACL/contact_email` | Tailnet contact email — passed to OpenTofu as `TF_VAR_contact_email` (kept out of the repo) |
 
-Create the items/fields to match those references (item `Terraform Cloud` with field
-`credential`, item `Tailscale ACL` with fields `OAUTH_CLIENT_ID` / `OAUTH_SECRET`).
+Create the items/fields to match those references (item `Tofu State` with fields
+`access_key_id` / `secret_access_key` / `passphrase`, item `Tailscale ACL` with fields `OAUTH_CLIENT_ID` / `OAUTH_SECRET`).
+
+### Running OpenTofu locally
+
+CI is the normal path, but to plan from a laptop (OpenTofu ≥ 1.10 and the 1Password CLI):
+
+```sh
+cd tailscale
+tofu init \
+  -backend-config="endpoints={s3=\"https://$(op read 'op://GitHub/Cloudflare/account_id').r2.cloudflarestorage.com\"}" \
+  -backend-config="access_key=$(op read 'op://GitHub/Tofu State/access_key_id')" \
+  -backend-config="secret_key=$(op read 'op://GitHub/Tofu State/secret_access_key')"
+export TF_VAR_state_passphrase=$(op read 'op://GitHub/Tofu State/passphrase')
+tofu plan
+```
 
 ## Editing the policy or config
 
 1. Edit [`policy.hujson`](policy.hujson) (or the `.tf` files) on a branch.
-2. Open a PR — the **plan** job posts the `terraform plan` output as a PR comment
+2. Open a PR — the **plan** job posts the `tofu plan` output as a PR comment
    (updated in place on each push). Review it.
 3. Merge to `main` — the **apply** job pushes it live.
 
