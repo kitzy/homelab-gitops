@@ -1,7 +1,7 @@
 # DNS Zone Management with Terraform
 
 > **Part of the [homelab-gitops](../README.md) monorepo** (migrated from the former
-> `kitzy/dns` repo). Same Terraform + HCP workspace (`dns`); CI now lives in the
+> `kitzy/dns` repo). OpenTofu state is encrypted in the R2 bucket `kitzy-tofu-state`; CI lives in the
 > monorepo as `dns-*.yaml` workflows scoped to `dns/**`, and **secrets come from
 > 1Password** (`op://GitHub/...`) instead of GitHub repo secrets — see
 > [.github/workflows/dns-sync.yaml](../.github/workflows/dns-sync.yaml).
@@ -19,29 +19,33 @@ Scans run every Monday at 9 AM UTC and on pull requests affecting DNS zones. Cri
 
 👉 **[Learn more about DNS Security Scanning](SECURITY_SCANNING.md)**
 
-## Terraform Cloud and Provider Configuration
+## State and credentials
 
-1. Sign in to [Terraform Cloud](https://app.terraform.io/) and create an organization.
-2. Create a workspace named `dns` and set its execution mode to **Local**.
-3. Generate a user API token from *User Settings → Tokens*.
-4. In the GitHub repository settings, add the following secrets:
-   * `AWS_ACCESS_KEY_ID` (for Route53 zones)
-   * `AWS_SECRET_ACCESS_KEY` (for Route53 zones)
-   * `AWS_REGION` (for Route53 zones)
-   * `CLOUDFLARE_API_TOKEN` (for Cloudflare zones)
-   * `CLOUDFLARE_ACCOUNT_ID` (for Cloudflare zones)
-   * `TF_API_TOKEN` – the Terraform Cloud API token from step 3
-5. For local development, run `terraform login` once to store your API token.
-6. Before running Terraform locally, export your provider credentials, e.g.
-   ```bash
-   # For Route53 zones
-   export AWS_ACCESS_KEY_ID=... AWS_SECRET_ACCESS_KEY=... AWS_REGION=...
-   export TF_VAR_AWS_REGION=$AWS_REGION
-   
-   # For Cloudflare zones
-   export TF_VAR_CLOUDFLARE_API_TOKEN=your_cloudflare_token
-   export TF_VAR_CLOUDFLARE_ACCOUNT_ID=your_cloudflare_account_id
-   ```ges DNS hosted zones using Terraform with support for both AWS Route53 and Cloudflare providers. Zone definitions live in [`dns_zones/`](dns_zones) as YAML files, and the Terraform configuration resides in [`terraform/`](terraform).
+State is encrypted and stored in the Cloudflare R2 bucket `kitzy-tofu-state`
+(key `dns/terraform.tfstate`). The bucket, its access keys and the encryption
+passphrase are set up once for every OpenTofu root in this repo: see
+[`tailscale/README.md`](../tailscale/README.md#one-time-setup). State moved off
+HCP Terraform in December 2026 (HCSEC-2026-64) and was rebuilt by importing the
+live zones and records (`terraform/imports.tf`).
+
+CI reads every secret from the 1Password `GitHub` vault:
+
+| Item | Used for |
+| --- | --- |
+| `Tofu State` | R2 state access keys and the state encryption passphrase |
+| `AWS Route53` | Route 53 and Route 53 Domains (`AWS_*`, `TF_VAR_AWS_REGION`) |
+| `Cloudflare` | Cloudflare zones and records (`TF_VAR_CLOUDFLARE_*`) |
+
+To plan locally, export the provider credentials and run OpenTofu as in
+`tailscale/README.md` (R2 keys through `-backend-config`, never as `AWS_*`,
+which here belong to Route 53):
+
+```bash
+export AWS_ACCESS_KEY_ID=... AWS_SECRET_ACCESS_KEY=... AWS_REGION=...
+export TF_VAR_AWS_REGION=$AWS_REGION
+export TF_VAR_CLOUDFLARE_API_TOKEN=... TF_VAR_CLOUDFLARE_ACCOUNT_ID=...
+export TF_VAR_state_passphrase=...
+```
 
 > **Important:** This is my production DNS repository. If you fork or clone it, delete the contents of `dns_zones/` and add your own zones before running any Terraform commands. Otherwise you risk creating, modifying, or deleting DNS records for domains you do not control.
 
@@ -402,23 +406,6 @@ records:
 ```
 
 > **Note on Cloudflare Proxy:** The `proxied` field enables Cloudflare's proxy (orange cloud icon), which provides DDoS protection, CDN, and SSL/TLS. Only certain record types can be proxied (A, AAAA, CNAME). Other record types like MX, TXT, NS, and SRV must have `proxied: false` or omit the field. **The validation script will fail if you try to set `proxied: true` on unsupported record types.** When `proxied: true`, **the TTL value in your YAML file is automatically ignored and set to 1** (per Cloudflare's API requirement). You can specify any TTL value in the YAML for consistency, but Terraform will override it to 1 for proxied records.
-
-## Terraform Cloud and AWS configuration
-
-1. Sign in to [Terraform Cloud](https://app.terraform.io/) and create an organization.
-2. Create a workspace named `dns` and set its execution mode to **Local**.
-3. Generate a user API token from *User Settings → Tokens*.
-4. In the GitHub repository settings, add the following secrets:
-   * `AWS_ACCESS_KEY_ID`
-   * `AWS_SECRET_ACCESS_KEY`
-   * `AWS_REGION`
-   * `TF_API_TOKEN` – the Terraform Cloud API token from step 3
-5. For local development, run `terraform login` once to store your API token.
-6. Before running Terraform locally, export your AWS credentials and region, e.g.
-   ```bash
-   export AWS_ACCESS_KEY_ID=... AWS_SECRET_ACCESS_KEY=... AWS_REGION=...
-   export TF_VAR_AWS_REGION=$AWS_REGION
-   ```
 
 ## Local validation
 
