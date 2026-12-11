@@ -46,17 +46,21 @@ restore. Its firewall admits only the `fleet` and `backups` apps.
   lacks SET_ANY_DEFINER:
   `sed -E 's#/\*!50013 DEFINER=`[^`]+`@`[^`]+` (SQL SECURITY [A-Z]+) \*/#/*!50013 \1 */#'`
 
-## Terraform
+## OpenTofu
 
 `do/terraform/` is applied by `.github/workflows/do-terraform.yaml`: plan on
-pull requests, apply on merge to `main`. State lives in the HCP Terraform
-workspace `homelab-do` (org `kitzy_net`, Local execution mode).
+pull requests, apply on merge to `main`. State is encrypted and stored in the
+Cloudflare R2 bucket `kitzy-tofu-state` (key `do/terraform.tfstate`); the setup
+and how to run OpenTofu locally are in
+[`tailscale/README.md`](../tailscale/README.md#one-time-setup). State moved off
+HCP Terraform in December 2026 (HCSEC-2026-64) and was rebuilt by importing the
+live resources (`do/terraform/imports.tf`).
 
 Secrets come from the 1Password `GitHub` vault:
 
 | Item | Used for |
 | --- | --- |
-| `Terraform Cloud` | HCP state access |
+| `Tofu State` | R2 state access keys and the state encryption passphrase |
 | `Cloudflare R2 Terraform` | R2 bucket management (Workers R2 Storage Read + Write only) |
 | `DigitalOcean API Token` | DigitalOcean (team Homelab) |
 | `homelab-do app secrets` | Fleet private key and license, restic password, Healthchecks URLs (copies of the Homelab vault values) |
