@@ -124,6 +124,38 @@ tofu plan
 
 The K3s tags (`tag:k8s`, `tag:k8s-operator`) were removed with the cluster in November 2026. `tag:ci` was removed with them and came back for the Home Assistant deploy.
 
+### Services exposed with Tailscale Serve
+
+homelab-01's media apps are reachable from your devices only, through Tailscale
+Serve. The grant in [`policy.hujson`](policy.hujson) opens these ports on
+homelab-01 alone (the `homelab-01` host alias), not on every `tag:server` box.
+
+| App | URL | Serve mode |
+|-----|-----|------------|
+| qBittorrent | `https://homelab-01.<tailnet>.ts.net:8080` | `--https` |
+| Sonarr | `https://homelab-01.<tailnet>.ts.net:8989` | `--https` |
+| Bazarr | `https://homelab-01.<tailnet>.ts.net:6767` | `--https` |
+| Radarr | `http://homelab-01:7878` | `--http` |
+| Prowlarr | `http://homelab-01:9696` | `--http` |
+
+Radarr and Prowlarr use `--http` because their form login redirects to an
+`http://` URL, ignoring `X-Forwarded-Proto`, and an HTTPS Serve port rejects
+that with a 400. Traffic is still encrypted by WireGuard.
+
+**The Serve config is not in this repo.** It is per-node state in tailscaled on
+homelab-01, so a rebuilt host loses it. The apps publish their ports on
+`127.0.0.1` only (`kitzy/docker-arr-stack` and `kitzy/docker-torrent-stack`), and
+Serve proxies to them. To recreate it on homelab-01:
+
+```bash
+for p in 8080 8989 6767; do sudo tailscale serve --bg --https=$p http://127.0.0.1:$p; done
+for p in 7878 9696; do sudo tailscale serve --bg --http=$p http://127.0.0.1:$p; done
+tailscale serve status
+```
+
+Adding an app means three changes: a `127.0.0.1` port in its stack repo, its
+port in the homelab-01 grant, and a `tailscale serve` line above.
+
 ## Roadmap
 
 Each surface is captured from the live tailnet first (same "verbatim, then manage"
