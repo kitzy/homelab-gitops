@@ -34,14 +34,18 @@ resource "google_service_account" "terraform" {
   depends_on   = [google_project_service.this]
 }
 
-resource "google_project_iam_member" "terraform" {
-  for_each = toset([
+locals {
+  terraform_project_roles = toset([
     "roles/iam.serviceAccountAdmin",
     "roles/iam.serviceAccountKeyAdmin",
     "roles/iam.workloadIdentityPoolAdmin",
     "roles/resourcemanager.projectIamAdmin",
     "roles/serviceusage.serviceUsageAdmin",
   ])
+}
+
+resource "google_project_iam_member" "terraform" {
+  for_each = local.terraform_project_roles
 
   project = local.project_id
   role    = each.key
