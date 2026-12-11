@@ -344,9 +344,12 @@ resource "digitalocean_app" "fleet" {
 resource "digitalocean_app" "backups" {
   # App-level env holds only SECRETs, which App Platform returns encrypted
   # (see ENV VARS at the top).
-  lifecycle {
-    ignore_changes = [spec[0].env]
-  }
+  #
+  # TEMPORARY: ignore_changes is lifted for one apply to push rotated R2 keys
+  # and restic password (HCSEC-2026-64). The follow-up PR puts it back.
+  # lifecycle {
+  #   ignore_changes = [spec[0].env]
+  # }
 
   spec {
     name   = "backups"
