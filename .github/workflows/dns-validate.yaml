@@ -1,7 +1,7 @@
 name: DNS Validate
 
 # Validate DNS changes on PRs touching dns/**: lint zones, run zone validation,
-# and produce a Terraform plan (no apply). Mirrors the apply job's auth.
+# and produce an OpenTofu plan (no apply). Mirrors the apply job's auth.
 
 on:
   pull_request:
@@ -13,6 +13,13 @@ on:
 
 permissions:
   contents: read
+
+# Shared with dns-validate.yaml / dns-sync.yaml: one run at a time across
+# both, so a PR plan never races an apply's lock. Never cancelled midway:
+# that would leave a stale .tflock in R2.
+concurrency:
+  group: dns-tofu
+  cancel-in-progress: false
 
 jobs:
   lint:
@@ -37,12 +44,12 @@ jobs:
         run: python3 dns/scripts/validate_zones.py
 
   plan:
-    name: Terraform plan
+    name: OpenTofu plan
     needs: lint
     runs-on: ubuntu-latest
     permissions:
       contents: read
-      pull-requests: write # post the Terraform plan as a PR comment
+      pull-requests: write # post the plan as a PR comment
     steps:
       - name: Checkout repository
         uses: actions/checkout@v7
@@ -54,31 +61,50 @@ jobs:
           export-env: false
         env:
           OP_SERVICE_ACCOUNT_TOKEN: ${{ secrets.OP_SERVICE_ACCOUNT_TOKEN }}
-          TF_API_TOKEN: op://GitHub/Terraform Cloud/credential
+          STATE_ACCESS_KEY_ID: op://GitHub/Tofu State/access_key_id
+          STATE_SECRET_ACCESS_KEY: op://GitHub/Tofu State/secret_access_key
+          STATE_PASSPHRASE: op://GitHub/Tofu State/passphrase
           AWS_ACCESS_KEY_ID: op://GitHub/AWS Route53/access_key_id
           AWS_SECRET_ACCESS_KEY: op://GitHub/AWS Route53/secret_access_key
           AWS_REGION: op://GitHub/AWS Route53/region
           CLOUDFLARE_API_TOKEN: op://GitHub/Cloudflare/api_token
           CLOUDFLARE_ACCOUNT_ID: op://GitHub/Cloudflare/account_id
 
-      - name: Setup Terraform
-        uses: hashicorp/setup-terraform@v4
+      - name: Setup OpenTofu
+        uses: opentofu/setup-opentofu@v2
         with:
-          cli_config_credentials_token: ${{ steps.op-secrets.outputs.TF_API_TOKEN }}
+          # Exact pin: no silent CLI upgrades. The action checks the binary
+          # against the release's published SHA256SUMS.
+          tofu_version: 1.13.11
 
-      - name: Terraform fmt
+      - name: OpenTofu fmt
         working-directory: dns/terraform
-        run: terraform fmt -check
+        run: tofu fmt -check
 
-      - name: Terraform init
+      # R2 credentials go in -backend-config, never as AWS_* env vars: this job
+      # also carries the Route 53 keys as AWS_*, and the backend must not use
+      # them. Explicit backend-config values take precedence.
+      - name: OpenTofu init
         working-directory: dns/terraform
-        run: terraform init -input=false
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ steps.op-secrets.outputs.CLOUDFLARE_ACCOUNT_ID }}
+          STATE_ACCESS_KEY_ID: ${{ steps.op-secrets.outputs.STATE_ACCESS_KEY_ID }}
+          STATE_SECRET_ACCESS_KEY: ${{ steps.op-secrets.outputs.STATE_SECRET_ACCESS_KEY }}
+          # init evaluates the encryption block, so it needs the passphrase too.
+          TF_VAR_state_passphrase: ${{ steps.op-secrets.outputs.STATE_PASSPHRASE }}
+        run: |
+          tofu init -input=false \
+            -backend-config="endpoints={s3=\"https://${CLOUDFLARE_ACCOUNT_ID}.r2.cloudflarestorage.com\"}" \
+            -backend-config="access_key=${STATE_ACCESS_KEY_ID}" \
+            -backend-config="secret_key=${STATE_SECRET_ACCESS_KEY}"
 
-      - name: Terraform validate
+      - name: OpenTofu validate
         working-directory: dns/terraform
-        run: terraform validate
+        env:
+          TF_VAR_state_passphrase: ${{ steps.op-secrets.outputs.STATE_PASSPHRASE }}
+        run: tofu validate
 
-      - name: Terraform plan
+      - name: OpenTofu plan
         id: plan
         continue-on-error: true # comment the result on the PR before failing on error
         working-directory: dns/terraform
@@ -89,7 +115,8 @@ jobs:
           TF_VAR_AWS_REGION: ${{ steps.op-secrets.outputs.AWS_REGION }}
           TF_VAR_CLOUDFLARE_API_TOKEN: ${{ steps.op-secrets.outputs.CLOUDFLARE_API_TOKEN }}
           TF_VAR_CLOUDFLARE_ACCOUNT_ID: ${{ steps.op-secrets.outputs.CLOUDFLARE_ACCOUNT_ID }}
-        run: terraform plan -no-color -input=false
+          TF_VAR_state_passphrase: ${{ steps.op-secrets.outputs.STATE_PASSPHRASE }}
+        run: tofu plan -no-color -input=false
 
       - name: Comment plan on PR
         uses: actions/github-script@v9
@@ -109,17 +136,17 @@ jobs:
             const ok = '${{ steps.plan.outputs.exitcode }}' === '0';
             const body = [
               marker,
-              `## DNS Terraform plan ${ok ? '📋' : '❌'}`,
+              `## DNS OpenTofu plan ${ok ? '📋' : '❌'}`,
               '',
               '<details><summary>Show plan</summary>',
               '',
-              '```terraform',
+              '```hcl',
               plan,
               '```',
               '',
               '</details>',
               '',
-              '*Merging to `main` runs `terraform apply`.*',
+              '*Merging to `main` runs `tofu apply`.*',
             ].join('\n');
 
             const { data: comments } = await github.rest.issues.listComments({

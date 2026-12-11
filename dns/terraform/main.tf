@@ -1,5 +1,9 @@
 terraform {
-  required_version = ">= 1.0"
+  # OpenTofu, not Terraform: the encryption block and use_lockfile below are
+  # OpenTofu features (state locking via S3 conditional writes needs 1.10+).
+  # CI pins the exact version in .github/workflows/dns-validate.yaml and
+  # dns-sync.yaml.
+  required_version = ">= 1.10"
   required_providers {
     aws = {
       source  = "hashicorp/aws"
@@ -10,10 +14,55 @@ terraform {
       version = "~> 5.29"
     }
   }
-  cloud {
-    organization = "kitzy_net"
-    workspaces {
-      name = "dns"
+
+  # State lives in the Cloudflare R2 bucket kitzy-tofu-state, which was created
+  # by hand and is managed by no state file. GitHub Actions is the only runner.
+  # The R2 endpoint and access keys are not committed: CI passes them with
+  # -backend-config from 1Password (op://GitHub/Tofu State). See
+  # tailscale/README.md.
+  #
+  # This root also has AWS_ACCESS_KEY_ID / AWS_SECRET_ACCESS_KEY in its
+  # environment, for Route 53. The backend must never use them: CI always
+  # passes access_key and secret_key with -backend-config, which take
+  # precedence over the AWS_* variables.
+  backend "s3" {
+    bucket = "kitzy-tofu-state"
+    key    = "dns/terraform.tfstate"
+    region = "auto"
+
+    # Lock with a .tflock object written using If-None-Match, which R2 honours.
+    use_lockfile = true
+
+    # R2 is S3-compatible, not AWS: skip the AWS-only lookups and checks.
+    use_path_style              = true
+    skip_credentials_validation = true
+    skip_region_validation      = true
+    skip_requesting_account_id  = true
+    skip_metadata_api_check     = true
+    skip_s3_checksum            = true
+  }
+
+  # State is encrypted before it leaves the runner, so the bucket only ever
+  # holds ciphertext. The passphrase comes from TF_VAR_state_passphrase
+  # (op://GitHub/Tofu State/passphrase). Lose it and the state is unreadable:
+  # the only way back is re-importing every resource.
+  encryption {
+    key_provider "pbkdf2" "state" {
+      passphrase = var.state_passphrase
+    }
+
+    method "aes_gcm" "state" {
+      keys = key_provider.pbkdf2.state
+    }
+
+    state {
+      method   = method.aes_gcm.state
+      enforced = true
+    }
+
+    plan {
+      method   = method.aes_gcm.state
+      enforced = true
     }
   }
 }
