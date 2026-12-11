@@ -1,23 +1,22 @@
 # Loads default set of integrations. Do not remove.
 default_config:
 
-# Logins. The wall kiosk (Raspberry Pi at 10.62.2.37, set up by Fleet in
-# kitzy/fleet-gitops) signs in without a password as the non-admin, local-only
-# kitchen-dashboard user. trusted_networks has to be listed first: the login
-# page uses the first provider, so with it second the kiosk got the password
-# prompt. That's safe for everyone else, because Home Assistant only offers
+# Logins. The wall kiosk (a Raspberry Pi set up by Fleet in kitzy/fleet-gitops)
+# signs in without a password as the non-admin, local-only kitchen-dashboard
+# user. Its address and that user's ID live in secrets.yaml on the Pi
+# (kiosk_trusted_networks, kiosk_trusted_users), not in this public repo.
+# trusted_networks has to be listed first: the login page uses the first
+# provider, so with it second the kiosk got the password prompt. That's safe for everyone else, because Home Assistant only offers
 # the trusted_networks provider to addresses in trusted_networks; all other
 # clients get the usual username and password login. Requests through
 # Tailscale Serve come from 127.0.0.1 with the real client address in
-# X-Forwarded-For, which isn't 10.62.2.37. The kiosk needs a DHCP reservation
-# for that address.
+# X-Forwarded-For, which isn't the kiosk's. The kiosk needs a DHCP reservation
+# for its address.
 homeassistant:
   auth_providers:
     - type: trusted_networks
-      trusted_networks:
-        - 10.62.2.37/32
-      trusted_users:
-        10.62.2.37/32: 127a3804e4074edfbbbb25c3022509f7 # kitchen-dashboard
+      trusted_networks: !secret kiosk_trusted_networks
+      trusted_users: !secret kiosk_trusted_users
       allow_bypass_login: true
     - type: homeassistant
 

@@ -112,7 +112,6 @@ jobs:
           BEFORE: ${{ github.event.before }}
           SKIP_DRIFT_CHECK: ${{ inputs.skip_drift_check }}
           RESTART: ${{ inputs.restart || 'auto' }}
-          HA_SSH: root@100.86.119.10 # its tailnet IP; MagicDNS isn't needed
         run: |
           # On push, the Pi should match the commit before it. By hand, it should
           # match the current commit, unless the drift check is turned off.
