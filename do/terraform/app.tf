@@ -174,10 +174,11 @@ locals {
 
 resource "digitalocean_app" "fleet" {
   # App-level env holds only SECRETs, which App Platform returns encrypted
-  # (see ENV VARS at the top).
-  lifecycle {
-    ignore_changes = [spec[0].env]
-  }
+  # (see ENV VARS at the top). ignore_changes is lifted for one apply to push
+  # the new Windows MDM WSTEP secrets; put it back in a follow-up PR.
+  # lifecycle {
+  #   ignore_changes = [spec[0].env]
+  # }
 
   spec {
     name   = "fleet"
