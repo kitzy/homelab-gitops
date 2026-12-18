@@ -83,7 +83,11 @@
 				"10.253.20.0/24",  // woolston-gateway (server LAN, Synology)
 				"10.253.30.0/24",  // woolston-gateway
 				"10.54.1.0/24",    // somerset-pi
-				"10.113.1.0/24",   // middlesex-pi
+				"10.113.1.0/24",   // middlesex-pi (Mgmt, VLAN 1)
+				"10.113.10.0/24",  // middlesex-pi (General, VLAN 10)
+				"10.113.20.0/24",  // middlesex-pi (Servers, VLAN 20: NAS .10, homelab-01 .11)
+				"10.113.30.0/24",  // middlesex-pi (Fleet Lab, VLAN 30)
+				"10.113.40.0/24",  // middlesex-pi (AV, VLAN 40)
 				"10.62.1.0/24",    // piscataway-pi
 			],
 			"ip": ["*"],
@@ -115,6 +119,10 @@
 			"10.253.30.0/24": ["tag:router"],
 			"10.54.1.0/24":   ["tag:router"],
 			"10.113.1.0/24":  ["tag:router"],
+			"10.113.10.0/24": ["tag:router"],
+			"10.113.20.0/24": ["tag:router"],
+			"10.113.30.0/24": ["tag:router"],
+			"10.113.40.0/24": ["tag:router"],
 			"10.62.1.0/24":   ["tag:router"],
 		},
 		"exitNode": ["tag:router"],
