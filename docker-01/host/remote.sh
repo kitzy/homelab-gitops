@@ -1,0 +1,91 @@
+# Runs on docker-01 as root, sent there by apply.sh. Args: staging directory, check|apply.
+set -euo pipefail
+export DEBIAN_FRONTEND=noninteractive
+STAGE=$1
+MODE=$2
+changed=()
+
+# run DESCRIPTION COMMAND...: print the change, and make it only when applying.
+run() {
+  local what=$1
+  shift
+  echo "change: $what"
+  changed+=("$what")
+  if [ "$MODE" = apply ]; then "$@" >/dev/null; fi
+}
+
+# --- Package sources -----------------------------------------------------------
+# Tailscale's own repo, and Debian's firmware for the graphics chip.
+KEY=/usr/share/keyrings/tailscale-archive-keyring.gpg
+if [ ! -s "$KEY" ]; then
+  run "add Tailscale's package key" curl -fsSL -o "$KEY" https://pkgs.tailscale.com/stable/debian/trixie.noarmor.gpg
+fi
+if grep -q '^Components: main$' /etc/apt/sources.list.d/debian.sources; then
+  run "enable Debian's non-free-firmware" \
+    sed -i 's/^Components: main$/Components: main non-free-firmware/' /etc/apt/sources.list.d/debian.sources
+fi
+
+# --- Files -------------------------------------------------------------------
+while IFS= read -r f; do
+  dst=/$f
+  mode=644
+  if [ -x "$STAGE/$f" ]; then mode=755; fi
+  if [ -f "$dst" ] && cmp -s "$STAGE/$f" "$dst" && [ "$(stat -c %a "$dst")" = "$mode" ]; then
+    continue
+  fi
+  diff -u "$dst" "$STAGE/$f" 2>/dev/null | tail -n +3 || true
+  run "$dst" install -D -o root -g root -m "$mode" "$STAGE/$f" "$dst"
+done < <(cd "$STAGE" && find . -type f -printf '%P\n' | sort)
+
+if [ "$MODE" = apply ] && [ ${#changed[@]} -gt 0 ]; then
+  systemctl daemon-reload
+  apt-get update -qq
+fi
+
+# --- Packages ----------------------------------------------------------------
+# linux-image-amd64: Debian's cloud kernel has no graphics driver.
+installed() { [[ "$(dpkg-query -W -f '${Status}' "$1" 2>/dev/null)" == *"ok installed" ]]; }
+missing=()
+for p in linux-image-amd64 firmware-intel-graphics nfs-common rsync tailscale; do
+  installed "$p" || missing+=("$p")
+done
+if [ ${#missing[@]} -gt 0 ]; then
+  run "install ${missing[*]}" apt-get install -y -qq "${missing[@]}"
+fi
+# Removed only once the full kernel is there, so something is always bootable.
+if installed linux-image-amd64; then
+  mapfile -t cloud < <(dpkg-query -W -f '${Package} ${Status}\n' 'linux-image-*cloud-amd64' 2>/dev/null | awk '/ok installed/{print $1}')
+  if [ ${#cloud[@]} -gt 0 ]; then
+    run "remove the cloud kernel (reboot afterwards)" apt-get purge -y -qq "${cloud[@]}"
+  fi
+fi
+
+# --- Disks and mounts ----------------------------------------------------------
+# The second disk (scsi1) is formatted only if it is completely blank.
+if [ ! -e /dev/disk/by-label/plex-media ]; then
+  DISK=/dev/disk/by-id/scsi-0QEMU_QEMU_HARDDISK_drive-scsi1
+  if [ ! -e "$DISK" ]; then
+    echo "note: the Plex media disk (scsi1) isn't attached yet"
+  elif [ -n "$(blkid -p "$DISK" || true)" ]; then
+    echo "error: $DISK has data on it but no plex-media label" >&2
+    exit 1
+  else
+    run "format the Plex media disk" mkfs.ext4 -q -m 0 -L plex-media "$DISK"
+    if [ "$MODE" = apply ]; then udevadm settle; fi
+  fi
+fi
+for u in mnt-plex.mount 'mnt-plex\x2dmedia.mount'; do
+  systemctl is-enabled -q "$u" 2>/dev/null || run "enable $u" systemctl enable "$u"
+done
+for d in /srv/appdata /srv/incomplete-downloads; do
+  [ -d "$d" ] || run "create $d" install -d -m 755 "$d"
+done
+
+if [ ${#changed[@]} -eq 0 ]; then
+  echo "docker-01 matches the repo."
+elif [ "$MODE" = check ]; then
+  echo "${#changed[@]} change(s) pending. Run again with --apply to make them."
+else
+  echo "Applied ${#changed[@]} change(s)."
+  if [ ! -e "/lib/modules/$(uname -r)" ] || [[ $(uname -r) == *cloud* ]]; then echo "Reboot docker-01 to use the new kernel."; fi
+fi

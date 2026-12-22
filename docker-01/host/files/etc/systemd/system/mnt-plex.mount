@@ -1,0 +1,14 @@
+[Unit]
+Description=Media and downloads on the NAS
+
+[Mount]
+What=10.113.20.10:/volume1/Plex
+Where=/mnt/plex
+Type=nfs
+# Keeps trying until the NAS answers, so a NAS that boots slower than this VM
+# only delays Docker.
+Options=vers=4.1,noatime,hard,retry=10000
+TimeoutSec=infinity
+
+[Install]
+WantedBy=multi-user.target

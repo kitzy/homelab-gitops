@@ -1,0 +1,11 @@
+[Unit]
+Description=Plex's Media folder (second disk, not backed up)
+
+[Mount]
+What=/dev/disk/by-label/plex-media
+Where=/mnt/plex-media
+Type=ext4
+Options=noatime,discard
+
+[Install]
+WantedBy=multi-user.target
