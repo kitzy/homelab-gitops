@@ -27,8 +27,10 @@ if grep -q '^Components: main$' /etc/apt/sources.list.d/debian.sources; then
 fi
 
 # --- Files -------------------------------------------------------------------
+# %5C in a name stands for a backslash: systemd needs one for a mount point with a
+# dash in it, but Doco-CD refuses to clone a repo with one in a file name.
 while IFS= read -r f; do
-  dst=/$f
+  dst=/${f//%5C/\\}
   mode=644
   if [ -x "$STAGE/$f" ]; then mode=755; fi
   if [ -f "$dst" ] && cmp -s "$STAGE/$f" "$dst" && [ "$(stat -c %a "$dst")" = "$mode" ]; then
