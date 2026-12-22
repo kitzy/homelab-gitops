@@ -32,7 +32,7 @@ working_dir: compose/arr
 profiles: []
 timeout: 10m
 external_secrets:
-  SONARR_API_KEY: op://Homelab/Sonarr/api_key
+  SONARR_API_KEY: op://Homelab/Sonarr API/api_key
   RADARR_API_KEY: op://Homelab/Radarr/api_key
   QBITTORRENT_USERNAME: op://Homelab/qBittorrent/username
   QBITTORRENT_PASSWORD: op://Homelab/qBittorrent/password
