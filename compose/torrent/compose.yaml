@@ -1,0 +1,129 @@
+# qBittorrent behind ProtonVPN, and cross-seed.
+#
+# qBittorrent has no network of its own: it lives inside gluetun's, whose
+# firewall drops everything that doesn't go through the VPN. Other apps reach it
+# at http://gluetun:8080.
+#
+# Secrets (from 1Password through .doco-cd.yml): WIREGUARD_PRIVATE_KEY,
+# GLUETUN_API_KEY
+#
+# Off until `profiles: [enabled]` in .doco-cd.yml. Never run it here and on
+# homelab-01 at once.
+
+services:
+  gluetun:
+    image: qmcgaw/gluetun:v3.41.3@sha256:fa19cc76b2af13d57a8d3dc3066f2ada061b1c761b8aecf989b3877c0486e027
+    container_name: gluetun
+    profiles: [enabled]
+    cap_add: [NET_ADMIN]
+    devices:
+      - /dev/net/tun:/dev/net/tun
+    sysctls:
+      net.ipv6.conf.all.disable_ipv6: "1"
+    environment:
+      TZ: America/New_York
+      VPN_SERVICE_PROVIDER: protonvpn
+      VPN_TYPE: wireguard
+      WIREGUARD_PRIVATE_KEY: ${WIREGUARD_PRIVATE_KEY:?WIREGUARD_PRIVATE_KEY is required}
+      WIREGUARD_MTU: "1200"
+      SERVER_COUNTRIES: Switzerland
+      VPN_PORT_FORWARDING: "on"
+      # Pick only servers that can forward a port.
+      PORT_FORWARD_ONLY: "on"
+    configs:
+      - source: gluetun-auth
+        target: /gluetun/auth/config.toml
+        mode: 0400
+    ports:
+      # qBittorrent's web UI, for Tailscale Serve.
+      - "127.0.0.1:8080:8080"
+    volumes:
+      - /srv/appdata/gluetun:/gluetun
+    networks: [media]
+    restart: unless-stopped
+    mem_limit: 256m
+    # The healthcheck is the image's own: it passes once the VPN is up.
+
+  qbittorrent:
+    # renovate: datasource=github-releases depName=linuxserver/docker-qbittorrent
+    image: linuxserver/qbittorrent:5.3.1_v2.1.3-ls495
+    container_name: qbittorrent
+    profiles: [enabled]
+    network_mode: service:gluetun
+    depends_on:
+      gluetun:
+        condition: service_healthy
+        restart: true
+    environment:
+      TZ: America/New_York
+      PUID: "996"
+      PGID: "988"
+      WEBUI_PORT: "8080"
+      # Copies the port ProtonVPN forwards into qBittorrent whenever it changes.
+      # The mod has no version tags. It is fetched again each time the container
+      # is created. It needs "Bypass authentication for clients on localhost" in
+      # qBittorrent's web UI settings.
+      DOCKER_MODS: ghcr.io/t-anc/gsp-qbittorent-gluetun-sync-port-mod:main
+      GSP_GTN_API_KEY: ${GLUETUN_API_KEY:?GLUETUN_API_KEY is required}
+    volumes:
+      # qBittorrent.conf in here binds torrents to the VPN's interface, tun0.
+      - /srv/appdata/qbittorrent:/config
+      - /srv/incomplete-downloads:/incomplete
+      - /mnt/plex/downloads:/downloads
+      - /mnt/plex:/plex
+    ulimits:
+      nofile:
+        soft: 32768
+        hard: 65536
+    restart: unless-stopped
+    # Time to save the state of every torrent.
+    stop_grace_period: 2m
+    mem_limit: 4g
+    healthcheck:
+      # Port 8000 is gluetun's. If gluetun restarts on its own, qBittorrent is
+      # left in a dead network where only the second check fails. Doco-CD then
+      # restarts qBittorrent, which puts it back in the live one.
+      test: ["CMD-SHELL", "curl -s -o /dev/null http://localhost:8080 && curl -s -o /dev/null http://localhost:8000"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 2m
+      start_interval: 5s
+
+  cross-seed:
+    # renovate: datasource=github-releases depName=cross-seed/cross-seed
+    image: crossseed/cross-seed:6.13.10
+    container_name: cross-seed
+    profiles: [enabled]
+    command: daemon
+    user: "996:988"
+    environment:
+      TZ: America/New_York
+    volumes:
+      - /srv/appdata/cross-seed:/config
+      - /mnt/plex:/plex
+      - /mnt/plex/downloads:/downloads
+    networks: [media]
+    restart: unless-stopped
+    mem_limit: 512m
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "-o", "/dev/null", "http://localhost:2468/api/ping"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 1m
+
+configs:
+  # Lets the port-sync mod read the forwarded port, and nothing else.
+  gluetun-auth:
+    content: |
+      [[roles]]
+      name = "qbittorrent"
+      routes = ["GET /v1/portforward"]
+      auth = "apikey"
+      apikey = "${GLUETUN_API_KEY}"
+
+networks:
+  # Created by docker-01/host/remote.sh.
+  media:
+    external: true

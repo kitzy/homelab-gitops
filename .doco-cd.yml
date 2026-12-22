@@ -1,0 +1,63 @@
+# yaml-language-server: $schema=https://doco.cd/v0.144/schemas/deploy.schema.json
+#
+# What Doco-CD deploys on docker-01, one YAML document per stack. Doco-CD polls
+# main every 3 minutes. See docker-01/README.md.
+#
+# A stack runs only while its profile is listed. `profiles: []` is off,
+# `profiles: [enabled]` is on. Turning a stack off again does not stop containers
+# that are already running: see "Turning a stack on or off" in the README.
+#
+# Never run a stack here and on homelab-01 at once. Two copies of qBittorrent
+# would fight over the same files, and two VPN sessions would share one key.
+#
+# - `name` is the Compose project name. Never change it, or the old containers
+#   are orphaned.
+# - Secrets are read from 1Password through a read-only service account on the
+#   Homelab vault, even for a stack that is off.
+
+name: plex
+working_dir: compose/plex
+profiles: []
+# A Plex update can spend minutes migrating its database.
+timeout: 15m
+# Never restart Plex for being slow to answer: it may be in that migration.
+reconciliation: false
+environment:
+  # GID of the `render` group on docker-01: `getent group render`.
+  RENDER_GID: "992"
+
+---
+name: arr
+working_dir: compose/arr
+profiles: []
+timeout: 10m
+external_secrets:
+  SONARR_API_KEY: op://Homelab/Sonarr/api_key
+  RADARR_API_KEY: op://Homelab/Radarr/api_key
+  QBITTORRENT_USERNAME: op://Homelab/qBittorrent/username
+  QBITTORRENT_PASSWORD: op://Homelab/qBittorrent/password
+
+---
+name: torrent
+working_dir: compose/torrent
+profiles: []
+timeout: 10m
+# An unhealthy container is restarted. Give qBittorrent time to save its state.
+reconciliation:
+  restart_timeout: 2m
+external_secrets:
+  WIREGUARD_PRIVATE_KEY: op://Homelab/ProtonVPN docker-01/wireguard_private_key
+  GLUETUN_API_KEY: op://Homelab/Gluetun/api_key
+
+---
+name: edge
+working_dir: compose/edge
+profiles: []
+external_secrets:
+  TUNNEL_TOKEN: op://Homelab/Cloudflare Tunnel docker-01/token
+
+---
+# Doco-CD updates itself. It starts a second copy, waits for it to be healthy,
+# and only then steps aside; a version that never gets healthy is discarded.
+name: doco-cd
+working_dir: docker-01/host/files/opt/doco-cd
