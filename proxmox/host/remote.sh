@@ -49,6 +49,26 @@ if [[ ",$content," != *,snippets,* ]]; then
   run "allow snippets on storage local" pvesm set local --content "$content,snippets"
 fi
 
+# --- Backups to the NAS --------------------------------------------------------
+# Every VM, nightly, to an NFS share that only pve1 can mount. The job owns
+# retention. Runs before docker-01's 04:00 reboot window.
+if ! grep -q '^nfs: nas-backups$' /etc/pve/storage.cfg; then
+  run "add storage nas-backups" pvesm add nfs nas-backups --server 10.113.20.10 \
+    --export /volume2/pve-backups --content backup --options vers=4.1
+fi
+JOB=(--schedule 02:00 --all 1 --storage nas-backups --mode snapshot --compress zstd
+  --prune-backups "keep-daily=7,keep-monthly=3,keep-weekly=4"
+  --notes-template '{{guestname}}' --enabled 1)
+# The same settings, in the form Proxmox saves them.
+want=$(printf '%s\n' "${JOB[@]}" | paste -d' ' - - | sed 's/^--//' | sort)
+have=$(sed -n '/^vzdump: nightly$/,/^$/s/^\s\+//p' /etc/pve/jobs.cfg 2>/dev/null | sort || true)
+if [ -z "$have" ]; then
+  run "create backup job nightly" pvesh create /cluster/backup --id nightly "${JOB[@]}"
+elif [ "$have" != "$want" ]; then
+  diff <(echo "$have") <(echo "$want") || true
+  run "update backup job nightly" pvesh set /cluster/backup/nightly "${JOB[@]}"
+fi
+
 # --- API user for CI ---------------------------------------------------------
 # GitHub Actions manages VMs as tofu@pve with an API token. The role can't touch
 # the host's settings, users or permissions, or open a console or shell.

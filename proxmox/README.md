@@ -5,7 +5,7 @@
 | Path | What it manages | How it's applied |
 |------|-----------------|------------------|
 | [`terraform/`](terraform/) | VMs and the images they start from | GitHub Actions: plan on the PR, apply on merge |
-| [`host/`](host/) | pve1 itself: network, package repos, SSH, web certificate, snippets, CI's API user | `host/apply.sh`, from a laptop with root SSH |
+| [`host/`](host/) | pve1 itself: network, package repos, SSH, web certificate, snippets, backups, CI's API user | `host/apply.sh`, from a laptop with root SSH |
 
 The split is deliberate. This repo is public, so CI holds an API token that can manage VMs but can't change the host, its users or its permissions, and CI has no SSH access. Its tailnet tag, `tag:ci-proxmox`, reaches port 8006 on pve1 and nothing else.
 
@@ -36,6 +36,23 @@ All switch ports need the Servers VLAN untagged.
 
 `apply.sh` installs `/etc/network/interfaces` but doesn't load it, since a mistake would cut off the SSH session making the change. Load it with `ifreload -a` on pve1, with a console or a timed undo ready.
 
+## Backups
+
+Every VM is backed up at 02:00 to `nas-backups`, an NFS share on the NAS (`10.113.20.10:/volume2/pve-backups`) that only `10.113.20.12` can mount. It keeps 7 daily, 4 weekly and 3 monthly backups. New VMs are included automatically. A backup is a snapshot of a running VM, so databases should also get their own dumps.
+
+To test a restore without touching the original, use a spare ID and keep its network unplugged, or it will claim the original's address:
+
+```sh
+pvesm list nas-backups --vmid 113
+qmrestore <volume> 9113 --storage local-zfs --unique 1
+qm config 9113 | grep net0    # then set it again with ,link_down=1 added
+qm set 9113 --name restore-test --onboot 0 --net0 '<net0>,link_down=1'
+qm start 9113                 # takes about 2 minutes to give up on the network
+qm stop 9113 && qm destroy 9113 --purge 1
+```
+
+A VM restored this way runs its cloud-init setup again and gets new SSH host keys. Its data is untouched.
+
 ## Changing host settings
 
 Edit [`host/files/`](host/files/), which mirrors paths on pve1, or [`host/remote.sh`](host/remote.sh). Then:
@@ -60,4 +77,4 @@ Apply a new or edited snippet before merging the VM that uses it.
 3. Install Tailscale from its package repo, then `tailscale up --hostname=pve1 --advertise-tags=tag:server --accept-dns=false`. If its Tailscale IP changed, update the `pve1` host in [`tailscale/policy.hujson`](../tailscale/policy.hujson).
 4. Run `PVE_SSH=root@10.113.20.12 proxmox/host/apply.sh --apply`, then `apt full-upgrade` and reboot, which also loads the network config.
 5. Enroll it in Fleet with a `fleetctl package --type=deb` build.
-6. Make a new API token (above), then restore the VMs from backup. (Backups are not set up yet.)
+6. Make a new API token (above), then restore the VMs from `nas-backups` with their original IDs (`qmrestore <volume> 113 --storage local-zfs`). Step 4 adds the storage.
