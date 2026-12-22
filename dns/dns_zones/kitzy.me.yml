@@ -1,6 +1,10 @@
 zone_name: "kitzy.me"
 providers:
   - cloudflare
+redirects:
+  - from: ["kitzy.me", "*"]
+    to: "https://kitzy.com"
+
 records:
   - name: "kitzy.me"
     type: NS
@@ -8,16 +12,20 @@ records:
     values:
       - "achiel.ns.cloudflare.com"
       - "ullis.ns.cloudflare.com"
+  # Only here so that Cloudflare answers for the redirects above. The target is
+  # never used, but has to exist.
   - name: "*"
-    ttl: 300
+    ttl: 1
     type: CNAME
     values:
-      - "home.kitzy.net"
+      - "kitzy.com"
+    proxied: true
   - name: "kitzy.me"
-    ttl: 300
+    ttl: 1
     type: CNAME
     values:
-      - "home.kitzy.net"
+      - "kitzy.com"
+    proxied: true
   - name: "kitzy.me"
     type: "MX"
     ttl: 300

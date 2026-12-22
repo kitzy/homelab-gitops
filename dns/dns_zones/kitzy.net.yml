@@ -11,6 +11,14 @@ externally_managed:
   - name: "home"
     type: A
 
+redirects:
+  - from: ["kitzy.net", "www"]
+    to: "https://kitzy.com"
+  # The old name. Links into it keep working.
+  - from: ["overseer"]
+    to: "https://overseerr.kitzy.net"
+    keep_path: true
+
 records:
   - name: "kitzy.net"
     type: NS
@@ -39,11 +47,26 @@ records:
     type: CNAME
     values:
       - "home.kitzy.net"
+  # Only here so that Cloudflare answers for the redirects above. The target is
+  # never used, but has to exist.
   - name: "kitzy.net"
-    ttl: 300
+    ttl: 1
     type: CNAME
     values:
-      - "home.kitzy.net"
+      - "kitzy.com"
+    proxied: true
+  - name: "www"
+    ttl: 1
+    type: CNAME
+    values:
+      - "kitzy.com"
+    proxied: true
+  - name: "overseer"
+    ttl: 1
+    type: CNAME
+    values:
+      - "kitzy.com"
+    proxied: true
   - name: "nas"
     ttl: 300
     type: A
