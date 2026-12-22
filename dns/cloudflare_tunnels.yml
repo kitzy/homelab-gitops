@@ -1,16 +1,15 @@
 # Cloudflare Tunnel Definitions
 #
 # This file defines all Cloudflare tunnels that can be referenced in DNS zone files.
-# Tunnels must already exist in Cloudflare (create via cloudflared CLI or Zero Trust dashboard).
+# OpenTofu creates each one, unless it has a tunnel_id: then it must already exist.
 #
 # Format:
 #   tunnel_name:
-#     tunnel_id: "tunnel-uuid-from-cloudflare"
+#     tunnel_id: "tunnel-uuid-from-cloudflare"  # only for a tunnel made elsewhere
 #     description: "Optional description of what this tunnel is for"
 #
-# To get your tunnel ID:
-#   cloudflared tunnel list
-#   OR check the Cloudflare Zero Trust dashboard
+# A name can't be changed later: that would replace the tunnel and its token.
 
-# None in use: the homelab-vps tunnel went away with the Vultr VM (2026-11-19).
-tunnels: {}
+tunnels:
+  docker-01:
+    description: "cloudflared on docker-01 (compose/edge)"
