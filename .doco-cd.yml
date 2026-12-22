@@ -17,7 +17,7 @@
 
 name: plex
 working_dir: compose/plex
-profiles: []
+profiles: [enabled]
 # A Plex update can spend minutes migrating its database.
 timeout: 15m
 # Never restart Plex for being slow to answer: it may be in that migration.
