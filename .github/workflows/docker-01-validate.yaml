@@ -39,3 +39,8 @@ jobs:
 
       - name: Lint the host scripts
         run: shellcheck docker-01/host/apply.sh && shellcheck -s bash docker-01/host/remote.sh
+
+      # One such name anywhere in the repo stops every deployment.
+      - name: Check for file names Doco-CD refuses
+        run: |
+          ! git ls-files -z | tr '\0' '\n' | grep -F '\'
