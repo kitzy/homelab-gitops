@@ -55,7 +55,7 @@
       "allowedVersions": "<8"
     },
     {
-      "description": "Terraform providers in do/, dns/ and tailscale/. No lock files are committed, so CI already installs the newest release within each `~>` range on every run; `replace` makes Renovate open a PR only for a release outside the range (a new major), which is what needs review.",
+      "description": "Terraform providers in do/, dns/, google/, proxmox/ and tailscale/. No lock files are committed, so CI already installs the newest release within each `~>` range on every run; `replace` makes Renovate open a PR only for a release outside the range (a new major), which is what needs review.",
       "matchManagers": ["terraform"],
       "matchDepTypes": ["provider", "required_provider"],
       "rangeStrategy": "replace",
