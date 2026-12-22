@@ -12,5 +12,8 @@
 #   cloudflared tunnel list
 #   OR check the Cloudflare Zero Trust dashboard
 
-# None in use: the homelab-vps tunnel went away with the Vultr VM (2026-11-19).
-tunnels: {}
+tunnels:
+  docker-01:
+    # PLACEHOLDER: replace with the real tunnel's ID before merging.
+    tunnel_id: "00000000-0000-0000-0000-000000000000"
+    description: "cloudflared on docker-01 (compose/edge)"
