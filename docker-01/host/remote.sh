@@ -60,6 +60,32 @@ if installed linux-image-amd64; then
   fi
 fi
 
+# --- Tailscale Services --------------------------------------------------------
+# Serve each app in /etc/tailscale/services over HTTPS, and stop serving any that
+# was removed from it. Uses the CLI rather than `tailscale serve set-config`,
+# whose file can't put HTTPS in front of a plain HTTP app.
+if ! tailscale status >/dev/null 2>&1; then
+  echo "note: Tailscale isn't logged in, so its services weren't checked (see docker-01/README.md)"
+else
+  mapfile -t want < <(awk '!/^#/ && NF == 2 {print $1, $2}' "$STAGE/etc/tailscale/services" | sort)
+  mapfile -t have < <(tailscale serve status --json | python3 -c '
+import json, sys
+for svc, conf in ((json.load(sys.stdin) or {}).get("Services") or {}).items():
+    https = ((conf.get("TCP") or {}).get("443") or {}).get("HTTPS")
+    targets = [h.get("Proxy", "") for w in (conf.get("Web") or {}).values() for h in w["Handlers"].values()]
+    ok = https and len(targets) == 1 and targets[0].startswith("http://127.0.0.1:")
+    print(svc.removeprefix("svc:"), targets[0].rsplit(":", 1)[1] if ok else "other")' | sort)
+  for s in "${have[@]}"; do
+    [[ " ${want[*]%% *} " == *" ${s%% *} "* ]] ||
+      run "stop serving svc:${s%% *}" tailscale serve clear "svc:${s%% *}" </dev/null
+  done
+  for s in "${want[@]}"; do
+    [[ " ${have[*]/%/,} " == *" $s, "* ]] ||
+      run "serve svc:${s% *} from port ${s#* }" \
+        tailscale serve --service="svc:${s% *}" --https=443 "http://127.0.0.1:${s#* }" </dev/null
+  done
+fi
+
 # --- Disks and mounts ----------------------------------------------------------
 # The second disk (scsi1) is formatted only if it is completely blank.
 if [ ! -e /dev/disk/by-label/plex-media ]; then

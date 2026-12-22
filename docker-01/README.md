@@ -11,6 +11,16 @@ docker-01/host/apply.sh           # show what would change
 docker-01/host/apply.sh --apply   # change it
 ```
 
+## Tailscale
+
+The VM joins the tailnet as `tag:docker`. This is done once, by hand, because it needs you to sign in:
+
+```sh
+ssh -t kitzy@docker-01 sudo tailscale up --advertise-tags=tag:docker
+```
+
+Then run `host/apply.sh --apply`. It serves each app listed in [`host/files/etc/tailscale/services`](host/files/etc/tailscale/services) as a [Tailscale Service](../tailscale/README.md#tailscale-services-on-docker-01), at `https://<name>.<tailnet>.ts.net`. A line removed from that file stops being served.
+
 ## Storage
 
 | Path | What | Backed up |

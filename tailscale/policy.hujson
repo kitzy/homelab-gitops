@@ -10,6 +10,7 @@
 // Device -> tag mapping (apply with `tailscale up --advertise-tags=...`; see
 // tailscale/README.md):
 //   tag:server  -> pve1, homelab-01, nova
+//   tag:docker  -> docker-01 (the only host allowed to serve the svc: apps)
 //   tag:mgmt    -> glkvm   (out-of-band KVM)
 //   tag:router  -> somerset-pi, woolston-gateway, middlesex-pi, piscataway-pi
 //                  (subnet routers + exit nodes)
@@ -45,6 +46,19 @@
 			"src": ["autogroup:member"],
 			"dst": ["homelab-01"],
 			"ip":  ["tcp:8080", "tcp:8989", "tcp:7878", "tcp:9696", "tcp:6767"],
+		},
+		// docker-01: SSH only. Its apps are the services below.
+		{
+			"src": ["autogroup:member"],
+			"dst": ["tag:docker"],
+			"ip":  ["tcp:22"],
+		},
+		// docker-01's media apps, each a Tailscale Service with its own name:
+		// https://<app>.<tailnet>.ts.net. Defined in services.tf.
+		{
+			"src": ["autogroup:member"],
+			"dst": ["svc:qbittorrent", "svc:sonarr", "svc:radarr", "svc:prowlarr", "svc:bazarr"],
+			"ip":  ["tcp:443"],
 		},
 		// Out-of-band KVM (glkvm): SSH + its web console.
 		{
@@ -134,6 +148,14 @@
 			"10.62.1.0/24":   ["tag:router"],
 		},
 		"exitNode": ["tag:router"],
+		// Only docker-01 may host these, and it needs no approval by hand.
+		"services": {
+			"svc:qbittorrent": ["tag:docker"],
+			"svc:sonarr":      ["tag:docker"],
+			"svc:radarr":      ["tag:docker"],
+			"svc:prowlarr":    ["tag:docker"],
+			"svc:bazarr":      ["tag:docker"],
+		},
 	},
 
 	// Tailscale SSH (check mode = periodic re-auth). Covers your own devices and
@@ -149,13 +171,14 @@
 		{
 			"action": "check",
 			"src":    ["autogroup:member"],
-			"dst":    ["tag:server", "tag:mgmt", "tag:router"],
+			"dst":    ["tag:server", "tag:docker", "tag:mgmt", "tag:router"],
 			"users":  ["autogroup:nonroot", "root"],
 		},
 	],
 
 	"tagOwners": {
 		"tag:server":       ["autogroup:admin"],
+		"tag:docker":       ["autogroup:admin"],
 		"tag:mgmt":         ["autogroup:admin"],
 		"tag:router":       ["autogroup:admin"],
 		"tag:homeassistant": ["autogroup:admin"],
@@ -169,13 +192,22 @@
 		{
 			"src":    "tag:ci",
 			"accept": ["tag:homeassistant:22"],
-			"deny":   ["tag:homeassistant:443", "tag:server:22", "tag:mgmt:443", "tag:router:22", "homelab-01:8989", "pve1:8006"],
+			"deny":   ["tag:homeassistant:443", "tag:server:22", "tag:mgmt:443", "tag:router:22", "homelab-01:8989", "pve1:8006", "tag:docker:22"],
 		},
 		// Proxmox CI reaches only pve1's API: no SSH, and no other server.
 		{
 			"src":    "tag:ci-proxmox",
 			"accept": ["pve1:8006"],
-			"deny":   ["pve1:22", "homelab-01:22", "homelab-01:8006", "tag:homeassistant:22", "tag:mgmt:443", "tag:router:22"],
+			"deny":   ["pve1:22", "homelab-01:22", "homelab-01:8006", "tag:homeassistant:22", "tag:mgmt:443", "tag:router:22", "tag:docker:22"],
+		},
+		// Neither CI tag reaches docker-01's apps.
+		{
+			"src":  "tag:ci",
+			"deny": ["svc:qbittorrent:443", "svc:sonarr:443", "svc:radarr:443", "svc:prowlarr:443", "svc:bazarr:443"],
+		},
+		{
+			"src":  "tag:ci-proxmox",
+			"deny": ["svc:qbittorrent:443", "svc:sonarr:443", "svc:radarr:443", "svc:prowlarr:443", "svc:bazarr:443"],
 		},
 	],
 }
