@@ -168,7 +168,7 @@ locals {
       for tunnel_name, tunnel_config in merge(local.global_tunnels, try(z.tunnels, {})) : {
         zone_name   = zname
         tunnel_name = tunnel_name
-        tunnel_id   = tunnel_config.tunnel_id
+        tunnel_id   = can(tunnel_config.tunnel_id) ? tunnel_config.tunnel_id : cloudflare_zero_trust_tunnel_cloudflared.this[tunnel_name].id
         ca_pool     = try(tunnel_config.ca_pool, null)
       }
     ]
@@ -193,26 +193,29 @@ locals {
         zone_name   = zname
         hostname    = r.name == zname ? zname : "${r.name}.${zname}"
         tunnel_name = r.tunnel.name
-        tunnel_id   = local.tunnel_id_map["${zname}:${r.tunnel.name}"]
-        ca_pool     = local.tunnel_ca_pool_map["${zname}:${r.tunnel.name}"]
-        service     = r.tunnel.service
+        # A tunnel defined in the zone file is a different one from a global namesake.
+        config_key = can(z.tunnels[r.tunnel.name]) ? "${zname}:${r.tunnel.name}" : r.tunnel.name
+        tunnel_id  = local.tunnel_id_map["${zname}:${r.tunnel.name}"]
+        ca_pool    = local.tunnel_ca_pool_map["${zname}:${r.tunnel.name}"]
+        service    = r.tunnel.service
       } if upper(r.type) == "TUNNEL"
     ]
   ])
 
-  # Group tunnel records by tunnel_id to create single config per tunnel
+  # Group tunnel records by tunnel to create single config per tunnel. Keyed by
+  # name, because a tunnel created in the same apply has no ID yet.
   tunnel_config_map = {
-    for tunnel_id in distinct([for t in local.tunnel_records : t.tunnel_id]) :
-    tunnel_id => {
-      tunnel_id = tunnel_id
-      ca_pool   = try([for t in local.tunnel_records : t.ca_pool if t.tunnel_id == tunnel_id][0], null)
+    for key in distinct([for t in local.tunnel_records : t.config_key]) :
+    key => {
+      tunnel_id = [for t in local.tunnel_records : t.tunnel_id if t.config_key == key][0]
+      ca_pool   = try([for t in local.tunnel_records : t.ca_pool if t.config_key == key][0], null)
       ingress_rules = [
         for t in local.tunnel_records :
         {
           hostname = t.hostname
           service  = t.service
           ca_pool  = t.ca_pool
-        } if t.tunnel_id == tunnel_id
+        } if t.config_key == key
       ]
     }
   }
@@ -363,13 +366,13 @@ moved {
 
 # Cloudflare Tunnel Configuration Resources
 # Note: This manages the tunnel routing configuration (hostname -> service mapping)
-# The actual tunnel must already exist in Cloudflare (created via cloudflared or dashboard)
+# The tunnel itself is created in tunnels.tf, unless cloudflare_tunnels.yml gives its ID
 # Requires API token with "Account > Cloudflare Tunnel: Edit" permission
 # All hostnames using the same tunnel are grouped into a single configuration
 resource "cloudflare_zero_trust_tunnel_cloudflared_config" "this" {
   for_each   = local.tunnel_config_map
   account_id = var.CLOUDFLARE_ACCOUNT_ID
-  tunnel_id  = each.key
+  tunnel_id  = each.value.tunnel_id
 
   config = {
     # An ingress rule for each hostname using this tunnel, then the required

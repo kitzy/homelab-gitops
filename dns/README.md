@@ -105,19 +105,13 @@ Cloudflare Tunnels allow you to securely expose internal services (like Docker h
 
 ### Prerequisites
 
-1. **Create a tunnel** in Cloudflare (via `cloudflared` CLI or Zero Trust dashboard)
-2. **Get the tunnel ID** from Cloudflare (visible in the Zero Trust dashboard or CLI output)
-3. **Run the tunnel connector** on your server/cluster to establish the connection
-
-### The docker-01 tunnel
-
-`docker-01` is the one tunnel in use. It carries `overseerr.kitzy.net` to Overseerr. The tunnel itself is created by hand, because its token has to be on the VM before any DNS points at it:
-
-1. Cloudflare dashboard → Networking → Tunnels → create a **Cloudflared** tunnel named `docker-01`. Add no hostnames: this repo sets them.
-2. Copy the token from the install command it shows (the long string starting with `eyJ`) to `op://Homelab/Cloudflare Tunnel docker-01/token`.
-3. Put the tunnel's ID in [`cloudflare_tunnels.yml`](cloudflare_tunnels.yml). It isn't secret.
+1. **Add the tunnel** to [`cloudflare_tunnels.yml`](cloudflare_tunnels.yml). OpenTofu creates it on merge
+2. **Save its token** in 1Password for the connector. Cloudflare's dashboard shows it under Networking → Tunnels
+3. **Run the tunnel connector** (cloudflared) on your server with that token
 
 The API token in `op://GitHub/Cloudflare/api_token` needs **Account → Cloudflare Tunnel → Edit**, as well as **Zone → Zone → Edit** and **Zone → DNS → Edit**.
+
+`docker-01` is the one tunnel in use. It carries `overseerr.kitzy.net` to Overseerr, and its token is `op://Homelab/Cloudflare Tunnel docker-01/token`.
 
 ### Tunnel Definitions
 

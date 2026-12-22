@@ -62,9 +62,10 @@ def load_defined_records(zone_data, zone_name, global_tunnels):
             # For tunnel records, we create CNAME records pointing to the tunnel
             tunnel_name = rec.get("tunnel", {}).get("name")
             if tunnel_name and tunnel_name in tunnels:
-                tunnel_id = tunnels[tunnel_name]["tunnel_id"]
-                tunnel_cname = f"{tunnel_id}.cfargotunnel.com"
-                records.add((fqdn, "CNAME", tunnel_cname))
+                # A tunnel created by OpenTofu has no ID here: see the check in main()
+                tunnel_id = tunnels[tunnel_name].get("tunnel_id")
+                if tunnel_id:
+                    records.add((fqdn, "CNAME", f"{tunnel_id}.cfargotunnel.com"))
                 tunnel_hostnames.add(fqdn)
         elif rtype == "MX":
             # For MX records, we track each priority/value pair
@@ -241,6 +242,10 @@ def main():
             record_id = record["id"]
 
             if (name, rtype) in external:
+                continue
+
+            # A tunnel's own record. Its ID may be known only to OpenTofu.
+            if name in tunnel_hostnames and rtype == "CNAME" and record["content"].endswith(".cfargotunnel.com"):
                 continue
             
             # Check if this record is defined in our configuration
