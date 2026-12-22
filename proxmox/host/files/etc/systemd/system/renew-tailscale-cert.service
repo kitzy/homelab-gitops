@@ -1,0 +1,8 @@
+[Unit]
+Description=Renew the Tailscale certificate used by the Proxmox web UI
+Wants=network-online.target
+After=network-online.target tailscaled.service pve-cluster.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/renew-tailscale-cert.sh

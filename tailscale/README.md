@@ -121,6 +121,7 @@ tofu plan
 | `tag:router` | `autogroup:admin` | Subnet routers and exit nodes |
 | `tag:homeassistant` | `autogroup:admin` | Home Assistant (HAOS): 443 via Tailscale Serve, 22 for the SSH add-on |
 | `tag:ci` | `autogroup:admin` | Ephemeral GitHub Actions runners that deploy Home Assistant's config; SSH to `tag:homeassistant` only |
+| `tag:ci-proxmox` | `autogroup:admin` | Ephemeral GitHub Actions runners that manage VMs; the Proxmox API (8006) on pve1 only |
 
 The K3s tags (`tag:k8s`, `tag:k8s-operator`) were removed with the cluster in November 2026. `tag:ci` was removed with them and came back for the Home Assistant deploy.
 

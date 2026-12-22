@@ -26,6 +26,7 @@
 	// Single-host aliases, for grants that shouldn't cover a whole tag.
 	"hosts": {
 		"homelab-01": "100.107.224.18",
+		"pve1":       "100.64.192.15",
 	},
 
 	"grants": [
@@ -71,6 +72,13 @@
 			"src": ["tag:ci"],
 			"dst": ["tag:homeassistant"],
 			"ip":  ["tcp:22"],
+		},
+		// CI manages the VMs on pve1 through the Proxmox API (proxmox/terraform).
+		// A separate tag from tag:ci, so neither pipeline can reach the other's target.
+		{
+			"src": ["tag:ci-proxmox"],
+			"dst": ["pve1"],
+			"ip":  ["tcp:8006"],
 		},
 
 		// ---- Subnet routes & exit nodes ---------------------------------------
@@ -152,6 +160,7 @@
 		"tag:router":       ["autogroup:admin"],
 		"tag:homeassistant": ["autogroup:admin"],
 		"tag:ci":            ["autogroup:admin"],
+		"tag:ci-proxmox":    ["autogroup:admin"],
 	},
 
 	// Regression guards. Run on every save/apply.
@@ -160,7 +169,13 @@
 		{
 			"src":    "tag:ci",
 			"accept": ["tag:homeassistant:22"],
-			"deny":   ["tag:homeassistant:443", "tag:server:22", "tag:mgmt:443", "tag:router:22", "homelab-01:8989"],
+			"deny":   ["tag:homeassistant:443", "tag:server:22", "tag:mgmt:443", "tag:router:22", "homelab-01:8989", "pve1:8006"],
+		},
+		// Proxmox CI reaches only pve1's API: no SSH, and no other server.
+		{
+			"src":    "tag:ci-proxmox",
+			"accept": ["pve1:8006"],
+			"deny":   ["pve1:22", "homelab-01:22", "homelab-01:8006", "tag:homeassistant:22", "tag:mgmt:443", "tag:router:22"],
 		},
 	],
 }
