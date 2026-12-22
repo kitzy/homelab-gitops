@@ -16,7 +16,7 @@ resource "proxmox_virtual_environment_vm" "docker_01" {
   boot_order    = ["scsi0"]
 
   cpu {
-    cores = 4
+    cores = 8
     type  = "host"
   }
 
@@ -32,6 +32,27 @@ resource "proxmox_virtual_environment_vm" "docker_01" {
     discard      = "on"
     iothread     = true
     ssd          = true
+  }
+
+  # Plex's Media folder: preview thumbnails and the like, about 370 GB. Kept out
+  # of the nightly backups because Plex can regenerate it. Mounted by label at
+  # /mnt/plex-media (docker-01/host).
+  disk {
+    interface    = "scsi1"
+    datastore_id = "local-zfs"
+    size         = 800
+    backup       = false
+    discard      = "on"
+    iothread     = true
+    ssd          = true
+  }
+
+  # The CPU's graphics chip, for Plex's hardware transcoding. The mapping is
+  # created by proxmox/host/apply.sh.
+  hostpci {
+    device  = "hostpci0"
+    mapping = "igpu"
+    pcie    = false
   }
 
   network_device {

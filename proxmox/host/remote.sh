@@ -69,12 +69,22 @@ elif [ "$have" != "$want" ]; then
   run "update backup job nightly" pvesh set /cluster/backup/nightly "${JOB[@]}"
 fi
 
+# --- Graphics chip for Plex's hardware transcoding ------------------------------
+# A named mapping, because an API token may attach a mapped device but not a raw
+# PCI address. The host's own screen goes blank while a VM holds the chip.
+IGPU="node=pve1,path=0000:00:02.0,id=8086:46a6,subsystem-id=0000:0000,iommugroup=0"
+if ! grep -q '^igpu$' /etc/pve/mapping/pci.cfg 2>/dev/null; then
+  run "map the graphics chip as igpu" pvesh create /cluster/mapping/pci --id igpu --map "$IGPU"
+elif [ "$(sed -n '/^igpu$/,/^$/s/^\s*map //p' /etc/pve/mapping/pci.cfg | tr , '\n' | sort)" != "$(tr , '\n' <<<"$IGPU" | sort)" ]; then
+  run "update the igpu mapping" pvesh set /cluster/mapping/pci/igpu --map "$IGPU"
+fi
+
 # --- API user for CI ---------------------------------------------------------
 # GitHub Actions manages VMs as tofu@pve with an API token. The role can't touch
 # the host's settings, users or permissions, or open a console or shell.
 # The token itself is created by hand (see proxmox/README.md).
 ROLE=TofuVM
-PRIVS="Datastore.AllocateSpace Datastore.AllocateTemplate Datastore.Audit SDN.Use Sys.AccessNetwork Sys.Audit VM.Allocate VM.Audit VM.Config.CDROM VM.Config.CPU VM.Config.Cloudinit VM.Config.Disk VM.Config.HWType VM.Config.Memory VM.Config.Network VM.Config.Options VM.GuestAgent.Audit VM.PowerMgmt"
+PRIVS="Datastore.AllocateSpace Datastore.AllocateTemplate Datastore.Audit Mapping.Audit Mapping.Use SDN.Use Sys.AccessNetwork Sys.Audit VM.Allocate VM.Audit VM.Config.CDROM VM.Config.CPU VM.Config.Cloudinit VM.Config.Disk VM.Config.HWType VM.Config.Memory VM.Config.Network VM.Config.Options VM.GuestAgent.Audit VM.PowerMgmt"
 sorted() { tr ', ' '\n' | grep . | sort | paste -sd, -; }
 have=$(pvesh get /access/roles --output-format json \
   | perl -MJSON -0ne 'for (@{decode_json($_)}) { print $_->{privs} if $_->{roleid} eq "'"$ROLE"'" }' | sorted || true)
@@ -86,7 +96,7 @@ fi
 if ! grep -q '^user:tofu@pve:' /etc/pve/user.cfg; then
   run "create user tofu@pve" pveum user add tofu@pve --comment "GitHub Actions, homelab-gitops proxmox/terraform"
 fi
-for path in /vms /nodes/pve1 /storage/local /storage/local-zfs /sdn/zones/localnetwork; do
+for path in /vms /nodes/pve1 /storage/local /storage/local-zfs /sdn/zones/localnetwork /mapping/pci/igpu; do
   if ! grep -q "^acl:1:$path:tofu@pve:$ROLE:" /etc/pve/user.cfg; then
     run "grant $ROLE on $path to tofu@pve" pveum acl modify "$path" --users tofu@pve --roles "$ROLE"
   fi
