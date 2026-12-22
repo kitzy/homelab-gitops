@@ -5,11 +5,11 @@
 | Path | What it manages | How it's applied |
 |------|-----------------|------------------|
 | [`terraform/`](terraform/) | VMs and the images they start from | GitHub Actions: plan on the PR, apply on merge |
-| [`host/`](host/) | pve1 itself: package repos, SSH, web certificate, snippets, CI's API user | `host/apply.sh`, from a laptop with root SSH |
+| [`host/`](host/) | pve1 itself: network, package repos, SSH, web certificate, snippets, CI's API user | `host/apply.sh`, from a laptop with root SSH |
 
 The split is deliberate. This repo is public, so CI holds an API token that can manage VMs but can't change the host, its users or its permissions, and CI has no SSH access. Its tailnet tag, `tag:ci-proxmox`, reaches port 8006 on pve1 and nothing else.
 
-Not managed here: the installer's choices (disks, network, hostname), Proxmox updates, and the tailnet and Fleet enrollment, which need secrets.
+Not managed here: the installer's choices (disks, hostname), Proxmox updates, and the tailnet and Fleet enrollment, which need secrets.
 
 ## VMs
 
@@ -20,6 +20,21 @@ Not managed here: the installer's choices (disks, network, hostname), Proxmox up
 `docker-01` installs its own Debian and Docker updates every day and reboots at 04:00 when one needs it. Its first-boot setup is [`docker-01-user-data.yaml`](host/files/var/lib/vz/snippets/docker-01-user-data.yaml), which cloud-init reads once. Changing it does nothing to a running VM.
 
 The VM has `prevent_destroy`, so a plan that would delete or replace it fails.
+
+## Network
+
+`pve1` and its VMs share one bridge, `vmbr0`, on an active-backup bond. Everything, including traffic to the NAS, uses the 10Gb SFP+ port (`nic3`). If that link drops, a 2.5Gb port takes over, and traffic moves back when it returns.
+
+| Port | Role |
+|------|------|
+| `nic3` | 10Gb SFP+, primary |
+| `nic0` | 2.5Gb, backup |
+| `nic1` | 2.5Gb, backup, no cable. The only port that supports Intel vPro (AMT) |
+| `nic2` | 10Gb SFP+, unused |
+
+All switch ports need the Servers VLAN untagged.
+
+`apply.sh` installs `/etc/network/interfaces` but doesn't load it, since a mistake would cut off the SSH session making the change. Load it with `ifreload -a` on pve1, with a console or a timed undo ready.
 
 ## Changing host settings
 
@@ -43,6 +58,6 @@ Apply a new or edited snippet before merging the VM that uses it.
 1. Install Proxmox VE with a ZFS RAID1 mirror, hostname `pve1.kitzy.net`, address `10.113.20.12/24`.
 2. Add an SSH key (`ssh-copy-id root@10.113.20.12`).
 3. Install Tailscale from its package repo, then `tailscale up --hostname=pve1 --advertise-tags=tag:server --accept-dns=false`. If its Tailscale IP changed, update the `pve1` host in [`tailscale/policy.hujson`](../tailscale/policy.hujson).
-4. Run `PVE_SSH=root@10.113.20.12 proxmox/host/apply.sh --apply`, then `apt full-upgrade` and reboot.
+4. Run `PVE_SSH=root@10.113.20.12 proxmox/host/apply.sh --apply`, then `apt full-upgrade` and reboot, which also loads the network config.
 5. Enroll it in Fleet with a `fleetctl package --type=deb` build.
 6. Make a new API token (above), then restore the VMs from backup. (Backups are not set up yet.)
