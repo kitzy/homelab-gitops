@@ -29,7 +29,7 @@ environment:
 ---
 name: arr
 working_dir: compose/arr
-profiles: []
+profiles: [enabled]
 timeout: 10m
 external_secrets:
   SONARR_API_KEY: op://Homelab/Sonarr API/api_key
@@ -40,7 +40,7 @@ external_secrets:
 ---
 name: torrent
 working_dir: compose/torrent
-profiles: []
+profiles: [enabled]
 timeout: 10m
 # An unhealthy container is restarted. Give qBittorrent time to save its state.
 reconciliation:
@@ -52,7 +52,7 @@ external_secrets:
 ---
 name: edge
 working_dir: compose/edge
-profiles: []
+profiles: [enabled]
 external_secrets:
   TUNNEL_TOKEN: op://Homelab/Cloudflare Tunnel docker-01/token
 
