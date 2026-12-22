@@ -35,6 +35,10 @@ if touched /etc/ssh/ && [ "$MODE" = apply ]; then
 fi
 if touched /etc/systemd/ && [ "$MODE" = apply ]; then systemctl daemon-reload; fi
 if touched /etc/apt/ && [ "$MODE" = apply ]; then apt-get update -qq; fi
+if touched /etc/network/; then
+  # Not loaded here: a mistake would cut off this SSH session.
+  echo "note: load the network config with 'ifreload -a' on pve1. See proxmox/README.md."
+fi
 if ! systemctl is-enabled -q renew-tailscale-cert.timer 2>/dev/null; then
   run "enable renew-tailscale-cert.timer" systemctl enable --now renew-tailscale-cert.timer
 fi
