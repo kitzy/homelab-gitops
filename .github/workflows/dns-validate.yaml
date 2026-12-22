@@ -75,7 +75,7 @@ jobs:
         with:
           # Exact pin: no silent CLI upgrades. The action checks the binary
           # against the release's published SHA256SUMS.
-          tofu_version: 1.13.11
+          tofu_version: v1.13.13
 
       - name: OpenTofu fmt
         working-directory: dns/terraform

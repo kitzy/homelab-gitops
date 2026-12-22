@@ -62,7 +62,7 @@ jobs:
         with:
           # Exact pin: no silent CLI upgrades. The action checks the binary
           # against the release's published SHA256SUMS.
-          tofu_version: 1.13.11
+          tofu_version: v1.13.13
 
       # R2 credentials go in -backend-config, never as AWS_* env vars: this job
       # also carries the Route 53 keys as AWS_*, and the backend must not use
