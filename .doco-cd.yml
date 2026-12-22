@@ -24,7 +24,7 @@ timeout: 15m
 reconciliation: false
 environment:
   # GID of the `render` group on docker-01: `getent group render`.
-  RENDER_GID: "992"
+  RENDER_GID: "991"
 
 ---
 name: arr
