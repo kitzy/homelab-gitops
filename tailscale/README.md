@@ -17,6 +17,7 @@ auth keys, and device authorization planned (see [Roadmap](#roadmap)).
 | [`terraform.tf`](terraform.tf) | R2 `s3` backend, state encryption, provider versions |
 | [`providers.tf`](providers.tf) | Tailscale provider (OAuth via env vars) |
 | [`acl.tf`](acl.tf) | `tailscale_acl` resource — applies `policy.hujson` |
+| [`services.tf`](services.tf) | `tailscale_service` — names for docker-01's apps |
 | [`dns.tf`](dns.tf) | `tailscale_dns_preferences` — MagicDNS (the only DNS setting currently in use) |
 | [`tailnet-settings.tf`](tailnet-settings.tf) | `tailscale_tailnet_settings` — tailnet-wide admin settings; locks ACL editing to GitOps |
 | [`contacts.tf`](contacts.tf) | `tailscale_contacts` — account/support/security contact emails |
@@ -69,6 +70,7 @@ with **write** scope for:
 
 - `acl` — the policy file (required now)
 - `dns` — DNS settings (for the planned DNS management)
+- `services` — Tailscale Services (`services.tf`)
 
 (Broader scopes — `auth_keys`, `devices` — get added when we add those resources; they
 require a tag on the client.)
@@ -117,6 +119,7 @@ tofu plan
 | Tag | Owner | Used by |
 |-----|-------|---------|
 | `tag:server` | `autogroup:admin` | pve1, homelab-01, nova |
+| `tag:docker` | `autogroup:admin` | docker-01. The only tag that may host the `svc:` apps |
 | `tag:mgmt` | `autogroup:admin` | glkvm (out-of-band KVM) |
 | `tag:router` | `autogroup:admin` | Subnet routers and exit nodes |
 | `tag:homeassistant` | `autogroup:admin` | Home Assistant (HAOS): 443 via Tailscale Serve, 22 for the SSH add-on |
@@ -156,6 +159,30 @@ tailscale serve status
 
 Adding an app means three changes: a `127.0.0.1` port in its stack repo, its
 port in the homelab-01 grant, and a `tailscale serve` line above.
+
+### Tailscale Services on docker-01
+
+A Tailscale Service has its own name and address in the tailnet, separate from the machine that hosts it. If the app moves, its URL stays the same.
+
+| App | URL |
+|-----|-----|
+| qBittorrent | `https://qbittorrent.<tailnet>.ts.net` |
+| Sonarr | `https://sonarr.<tailnet>.ts.net` |
+| Radarr | `https://radarr.<tailnet>.ts.net` |
+| Prowlarr | `https://prowlarr.<tailnet>.ts.net` |
+| Bazarr | `https://bazarr.<tailnet>.ts.net` |
+
+Three files describe each one:
+
+| File | What it says |
+|------|--------------|
+| [`services.tf`](services.tf) | The service exists, on port 443 |
+| [`policy.hujson`](policy.hujson) | Your devices may reach it, and only `tag:docker` may host it, with no approval by hand |
+| [`../docker-01/host/files/etc/tailscale/services`](../docker-01/host/files/etc/tailscale/services) | The app's port on docker-01. Applied by `docker-01/host/apply.sh` |
+
+docker-01 has its own tag rather than `tag:server`, because any machine with the approved tag can take over a service's name. pve1, homelab-01 and nova have no reason to. It also leaves out `tag:server`'s Proxmox port (8006).
+
+Sonarr, Radarr and Prowlarr send their login to `http://` unless they trust the proxy in front of them. `compose/arr` sets that with `<APP>__SERVER__TRUSTEDNETWORKS`.
 
 ## Roadmap
 

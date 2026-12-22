@@ -1,0 +1,8 @@
+# Tailscale Services that docker-01 hosts: https://<name>.<tailnet>.ts.net, then
+# the app's port on 127.0.0.1. Applied by docker-01/host/remote.sh. Each one also
+# has to be defined in tailscale/services.tf.
+qbittorrent 8080
+sonarr      8989
+radarr      7878
+prowlarr    9696
+bazarr      6767
