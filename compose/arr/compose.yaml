@@ -1,0 +1,329 @@
+# Sonarr, Radarr and friends, and Overseerr for requests.
+#
+# The apps' saved settings point at each other by container name, such as
+# http://sonarr:8989 and http://gluetun:8080, over the shared `media` network.
+#
+# Sonarr, Radarr, Prowlarr and Bazarr publish on 127.0.0.1 only, for Tailscale
+# Serve. Overseerr is reached through the Cloudflare tunnel (compose/edge).
+#
+# Secrets (from 1Password through .doco-cd.yml): SONARR_API_KEY, RADARR_API_KEY,
+# QBITTORRENT_USERNAME, QBITTORRENT_PASSWORD
+#
+# Off until `profiles: [enabled]` in .doco-cd.yml.
+
+services:
+  prowlarr:
+    # renovate: datasource=github-releases depName=linuxserver/docker-prowlarr
+    image: linuxserver/prowlarr:3.2.1.5871-ls174
+    container_name: prowlarr
+    profiles: [enabled]
+    environment:
+      TZ: America/New_York
+      PUID: "996"
+      PGID: "988"
+      # Tailscale Serve arrives from the media network's gateway. Trusting its
+      # X-Forwarded-Proto keeps the login on https://.
+      PROWLARR__SERVER__TRUSTEDNETWORKS: 172.30.0.1/32
+    ports:
+      - "127.0.0.1:9696:9696"
+    volumes:
+      - /srv/appdata/prowlarr:/config
+    networks: [media]
+    restart: unless-stopped
+    mem_limit: 512m
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "-o", "/dev/null", "http://localhost:9696/ping"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 5m
+      start_interval: 5s
+
+  sonarr:
+    # renovate: datasource=github-releases depName=linuxserver/docker-sonarr
+    image: linuxserver/sonarr:4.0.20.3014-ls10
+    container_name: sonarr
+    profiles: [enabled]
+    environment:
+      TZ: America/New_York
+      PUID: "996"
+      PGID: "988"
+      SONARR__SERVER__TRUSTEDNETWORKS: 172.30.0.1/32 # see prowlarr
+    ports:
+      - "127.0.0.1:8989:8989"
+    volumes:
+      - /srv/appdata/sonarr:/config
+      - /mnt/plex:/plex
+    networks: [media]
+    restart: unless-stopped
+    mem_limit: 1g
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "-o", "/dev/null", "http://localhost:8989/ping"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 5m
+      start_interval: 5s
+
+  radarr:
+    # renovate: datasource=github-releases depName=linuxserver/docker-radarr
+    image: linuxserver/radarr:7.0.3.10918-ls331
+    container_name: radarr
+    profiles: [enabled]
+    environment:
+      TZ: America/New_York
+      PUID: "996"
+      PGID: "988"
+      RADARR__SERVER__TRUSTEDNETWORKS: 172.30.0.1/32 # see prowlarr
+    ports:
+      - "127.0.0.1:7878:7878"
+    volumes:
+      - /srv/appdata/radarr:/config
+      - /mnt/plex:/plex
+    networks: [media]
+    restart: unless-stopped
+    mem_limit: 1g
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "-o", "/dev/null", "http://localhost:7878/ping"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 5m
+      start_interval: 5s
+
+  bazarr:
+    # renovate: datasource=github-releases depName=linuxserver/docker-bazarr
+    image: linuxserver/bazarr:v1.6.3-ls377
+    container_name: bazarr
+    profiles: [enabled]
+    environment:
+      TZ: America/New_York
+      PUID: "996"
+      PGID: "988"
+    ports:
+      - "127.0.0.1:6767:6767"
+    volumes:
+      - /srv/appdata/bazarr:/config
+      - /mnt/plex:/plex
+    networks: [media]
+    restart: unless-stopped
+    mem_limit: 1g
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "-o", "/dev/null", "http://localhost:6767/"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 5m
+      start_interval: 5s
+
+  # Runs as 1000:1000, which owns its files.
+  overseerr:
+    # renovate: datasource=github-releases depName=seerr-team/seerr
+    image: seerr/seerr:v3.5.2
+    container_name: overseerr
+    profiles: [enabled]
+    init: true
+    environment:
+      TZ: America/New_York
+      PORT: "5055"
+    volumes:
+      - /srv/appdata/overseerr:/app/config
+    networks: [media, tunnel]
+    restart: unless-stopped
+    mem_limit: 1g
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://localhost:5055/api/v1/settings/public"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 5m
+      start_interval: 5s
+
+  # Unpacks downloads for Sonarr and Radarr, and anything else dropped in the
+  # downloads folder. Its defaults already do the rest: torrents only, unpacked
+  # files deleted 5 minutes after import (10 in the watched folder), originals
+  # kept.
+  unpackerr:
+    image: golift/unpackerr:1.1.1@sha256:47eadf047bafaa7a7033a667673b75aec9926ea07c2fa786294a3a244ccae11f
+    container_name: unpackerr
+    profiles: [enabled]
+    user: "996:988"
+    environment:
+      TZ: America/New_York
+      UN_SONARR_0_URL: http://sonarr:8989
+      UN_SONARR_0_API_KEY: ${SONARR_API_KEY:?SONARR_API_KEY is required}
+      UN_SONARR_0_PATHS_0: /plex/downloads
+      UN_RADARR_0_URL: http://radarr:7878
+      UN_RADARR_0_API_KEY: ${RADARR_API_KEY:?RADARR_API_KEY is required}
+      UN_RADARR_0_PATHS_0: /plex/downloads
+      UN_FOLDER_0_PATH: /plex/downloads
+      # Its own web UI, kept inside the container for the healthcheck.
+      UN_WEBSERVER_LISTEN_ADDR: 127.0.0.1:5656
+    volumes:
+      - /mnt/plex:/plex
+    networks: [media]
+    restart: unless-stopped
+    mem_limit: 1g
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "-o", "/dev/null", "http://127.0.0.1:5656/ping"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
+
+  flaresolverr:
+    image: flaresolverr/flaresolverr:v3.5.2@sha256:c80ae007ce2ccdcd217a12426e4f039ef763ff90738c808d38810c3e59323767
+    container_name: flaresolverr
+    profiles: [enabled]
+    environment:
+      TZ: America/New_York
+    networks: [media]
+    restart: unless-stopped
+    mem_limit: 1g
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "-o", "/dev/null", "http://localhost:8191/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 1m
+
+  # Tags torrents that no longer have a hard link in the library.
+  qbit-manage:
+    # renovate: datasource=github-releases depName=StuffAnThings/qbit_manage
+    image: ghcr.io/stuffanthings/qbit_manage:v5.0.0
+    container_name: qbit-manage
+    profiles: [enabled]
+    environment:
+      TZ: America/New_York
+      PUID: "996"
+      PGID: "988"
+      QBT_WEB_SERVER: "true"
+      QBT_PORT: "8181"
+      QBT_SCHEDULE: "1440"
+      QBITTORRENT_USERNAME: ${QBITTORRENT_USERNAME:?QBITTORRENT_USERNAME is required}
+      QBITTORRENT_PASSWORD: ${QBITTORRENT_PASSWORD:?QBITTORRENT_PASSWORD is required}
+    configs:
+      - source: qbit-manage
+        target: /config/config.yml
+        # Writable, because it fills in its defaults when it starts.
+        uid: "996"
+        gid: "988"
+        mode: 0644
+    volumes:
+      - /srv/appdata/qbit-manage:/config
+      - /mnt/plex/downloads:/downloads
+    networks: [media]
+    restart: unless-stopped
+    mem_limit: 512m
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "-o", "/dev/null", "http://localhost:8181/api/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 1m
+
+  # Clears stuck and failed downloads, and searches for what's missing.
+  decluttarr:
+    # renovate: datasource=github-releases depName=ManiMatter/decluttarr
+    image: ghcr.io/manimatter/decluttarr:v2.2.0
+    container_name: decluttarr
+    profiles: [enabled]
+    environment:
+      TZ: America/New_York
+      SONARR_API_KEY: ${SONARR_API_KEY:?SONARR_API_KEY is required}
+      RADARR_API_KEY: ${RADARR_API_KEY:?RADARR_API_KEY is required}
+      QBITTORRENT_USERNAME: ${QBITTORRENT_USERNAME:?QBITTORRENT_USERNAME is required}
+      QBITTORRENT_PASSWORD: ${QBITTORRENT_PASSWORD:?QBITTORRENT_PASSWORD is required}
+    configs:
+      - source: decluttarr
+        target: /app/config/config.yaml
+    volumes:
+      # Same path as in Sonarr and Radarr, for detect_deletions.
+      - /mnt/plex:/plex:ro
+    networks: [media]
+    # It exits if the apps aren't up yet.
+    depends_on:
+      sonarr:
+        condition: service_healthy
+      radarr:
+        condition: service_healthy
+    restart: unless-stopped
+    mem_limit: 256m
+    # The healthcheck is the image's own.
+
+configs:
+  # Written afresh whenever the container is created, so edit it here, not in the
+  # web UI.
+  qbit-manage:
+    content: |
+      commands:
+        dry_run: false
+        recheck: false
+        cat_update: false
+        tag_update: false
+        rem_unregistered: false
+        tag_tracker_error: false
+        rem_orphaned: false
+        tag_nohardlinks: true
+        share_limits: false
+        skip_qb_version_check: false
+        skip_cleanup: false
+      qbt:
+        host: gluetun:8080
+        user: !ENV QBITTORRENT_USERNAME
+        pass: !ENV QBITTORRENT_PASSWORD
+      settings:
+        nohardlinks_tag: noHL
+      directory:
+        root_dir: /downloads
+      cat:
+        radarr: /downloads/radarr
+        tv-sonarr: /downloads/tv-sonarr
+      tracker:
+        other:
+          tag: other
+      nohardlinks:
+        radarr:
+          ignore_root_dir: true
+        tv-sonarr:
+          ignore_root_dir: true
+
+  decluttarr:
+    content: |
+      general:
+        timer: 10
+        private_tracker_handling: skip
+        protected_tag: Don't Kill
+      job_defaults:
+        max_strikes: 3
+        min_days_between_searches: 7
+      jobs:
+        remove_failed_downloads:
+        remove_failed_imports:
+        remove_metadata_missing:
+        remove_missing_files:
+        remove_orphans:
+        remove_stalled:
+        remove_unmonitored:
+        search_unmet_cutoff:
+        search_missing:
+        detect_deletions:
+      instances:
+        sonarr:
+          - base_url: http://sonarr:8989
+            api_key: !ENV SONARR_API_KEY
+        radarr:
+          - base_url: http://radarr:7878
+            api_key: !ENV RADARR_API_KEY
+      download_clients:
+        qbittorrent:
+          - base_url: http://gluetun:8080
+            username: !ENV QBITTORRENT_USERNAME
+            password: !ENV QBITTORRENT_PASSWORD
+
+networks:
+  # Both created by docker-01/host/remote.sh.
+  media:
+    external: true
+  tunnel:
+    external: true

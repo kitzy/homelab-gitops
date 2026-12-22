@@ -1,0 +1,48 @@
+# Plex, with hardware transcoding on the CPU's graphics chip. The only app on
+# docker-01 that listens on the LAN: the router forwards TCP 32400 to it.
+#
+# Off until `profiles: [enabled]` in .doco-cd.yml.
+
+services:
+  plex:
+    image: plexinc/pms-docker:1.43.6.11212-fa660d0cd@sha256:78be67b5a53da4ca21c9c78614486b9e54a39715f2c4eb558b451c7ff49e02ff
+    container_name: plex
+    profiles: [enabled]
+    # Plex names itself after the hostname until it has a name of its own.
+    hostname: plex
+    environment:
+      TZ: America/New_York
+      PLEX_UID: "996"
+      PLEX_GID: "988"
+    # 988 owns the media. RENDER_GID owns /dev/dri/renderD128 on the host. The
+    # image also adds Plex to the groups that own /dev/dri when it starts.
+    group_add:
+      - "988"
+      - ${RENDER_GID:?set RENDER_GID in .doco-cd.yml}
+    devices:
+      - /dev/dri:/dev/dri
+    ports:
+      - "32400:32400/tcp"
+    volumes:
+      - /srv/appdata/plex:/config
+      # Preview thumbnails: large, replaceable, and on the disk that isn't backed up.
+      - /mnt/plex-media/Media:/config/Library/Application Support/Plex Media Server/Media
+      - /srv/appdata/plex-transcode:/transcode
+      - /mnt/plex:/mnt/plex
+    networks: [media]
+    restart: unless-stopped
+    # Lets Plex close its database cleanly.
+    stop_grace_period: 1m
+    mem_limit: 8g
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "-o", "/dev/null", "http://localhost:32400/identity"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 10m
+      start_interval: 5s
+
+networks:
+  # Created by docker-01/host/remote.sh. Lets Overseerr reach http://plex:32400.
+  media:
+    external: true

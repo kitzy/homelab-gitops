@@ -1,7 +1,11 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
   "extends": ["config:recommended", "helpers:pinGitHubActionDigests"],
-  "enabledManagers": ["custom.regex", "dockerfile", "github-actions", "terraform"],
+  "enabledManagers": ["custom.regex", "docker-compose", "dockerfile", "github-actions", "terraform"],
+  "timezone": "America/New_York",
+  "docker-compose": {
+    "managerFilePatterns": ["/^compose/[^/]+/compose\\.ya?ml$/"]
+  },
   "dockerfile": {
     "managerFilePatterns": ["/^do/backup/Dockerfile$/"]
   },
@@ -12,6 +16,14 @@
       "managerFilePatterns": ["/^do/terraform/app\\.tf$/"],
       "matchStrings": [
         "#\\s*renovate:\\s*datasource=(?<datasource>\\S+)\\s+depName=(?<depName>\\S+)\\s*\\n\\s*tag\\s*=\\s*\"(?<currentValue>[^\"]+)\""
+      ]
+    },
+    {
+      "customType": "regex",
+      "description": "Most of docker-01's images, each annotated with a `# renovate: datasource=... depName=...` comment on the line above. Looked up as GitHub releases, because minimumReleaseAge holds an update forever if it has no publish date: ghcr.io never gives one, and Docker Hub only gives them to anonymous clients for images with fewer than 1,000 tags.",
+      "managerFilePatterns": ["/^compose/[^/]+/compose\\.ya?ml$/", "/^docker-01/host/files/opt/doco-cd/compose\\.yaml$/"],
+      "matchStrings": [
+        "#\\s*renovate:\\s*datasource=(?<datasource>\\S+)\\s+depName=(?<depName>\\S+)\\s*\\n\\s*image:\\s*[^\\s:]+:(?<currentValue>[^\\s@]+)"
       ]
     },
     {
@@ -53,6 +65,55 @@
       "description": "Redis stays on 7.x.",
       "matchPackageNames": ["redis"],
       "allowedVersions": "<8"
+    },
+    {
+      "description": "docker-01's apps: digest, patch and minor updates merge themselves overnight once they are 3 days old, and Doco-CD deploys them. Renovate does the merging (platformAutomerge off), because main has no required checks for GitHub to wait on.",
+      "matchFileNames": ["compose/**", "docker-01/host/files/opt/doco-cd/**"],
+      "minimumReleaseAge": "3 days",
+      "labels": ["docker-01"],
+      "matchUpdateTypes": ["minor", "patch", "digest", "pinDigest"],
+      "automerge": true,
+      "platformAutomerge": false,
+      "automergeSchedule": ["* 1-6 * * *"]
+    },
+    {
+      "description": "docker-01's apps: major updates get a PR only once ticked on the Dependency Dashboard. Several change their database for good, so read the release notes first.",
+      "matchFileNames": ["compose/**", "docker-01/host/files/opt/doco-cd/**"],
+      "minimumReleaseAge": "3 days",
+      "labels": ["docker-01"],
+      "matchUpdateTypes": ["major"],
+      "dependencyDashboardApproval": true
+    },
+    {
+      "description": "docker-01's images that the custom manager above handles.",
+      "matchManagers": ["docker-compose"],
+      "matchPackageNames": ["ghcr.io/**", "linuxserver/**", "seerr/seerr", "cloudflare/cloudflared", "crossseed/cross-seed"],
+      "enabled": false
+    },
+    {
+      "description": "These release as v1.2.3 on GitHub, but tag the image 1.2.3.",
+      "matchPackageNames": ["kimdre/doco-cd", "cross-seed/cross-seed"],
+      "extractVersion": "^v?(?<version>.+)$"
+    },
+    {
+      "description": "LinuxServer tags look like 7.0.3.10918-ls331, v1.6.3-ls377 or 5.3.1_v2.1.3-ls495. The app's version comes first; the ls number goes up with every rebuild.",
+      "matchPackageNames": ["linuxserver/docker-*"],
+      "versioning": "regex:^v?(?<major>\\d+)\\.(?<minor>\\d+)\\.(?<patch>\\d+)(?:\\.\\d+)?(?:_v[\\d.]+)?-ls(?<build>\\d+)$"
+    },
+    {
+      "description": "Sonarr's ls number restarted at 1 in October 2026, so ls329 is older than ls10. Delete this once Sonarr is past 4.0.20.",
+      "matchPackageNames": ["linuxserver/docker-sonarr"],
+      "allowedVersions": "!/^4\\.0\\.20\\.3014-ls3\\d\\d$/"
+    },
+    {
+      "description": "cloudflared versions are dates, so a new year is not a major update.",
+      "matchPackageNames": ["cloudflare/cloudflared"],
+      "versioning": "regex:^(?<minor>\\d{4})\\.(?<patch>\\d+)\\.(?<build>\\d+)$"
+    },
+    {
+      "description": "Plex versions look like 1.43.6.11212-fa660d0cd, where the last part is a commit.",
+      "matchPackageNames": ["plexinc/pms-docker"],
+      "versioning": "regex:^(?<major>\\d+)\\.(?<minor>\\d+)\\.(?<patch>\\d+)\\.(?<build>\\d+)-[0-9a-f]+$"
     },
     {
       "description": "Terraform providers in do/, dns/, google/, proxmox/ and tailscale/. No lock files are committed, so CI already installs the newest release within each `~>` range on every run; `replace` makes Renovate open a PR only for a release outside the range (a new major), which is what needs review.",

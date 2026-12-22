@@ -13,7 +13,8 @@ This repository is the single source of truth for the homelab. Each top-level di
 | [`tailscale/`](tailscale/) | Tailnet config (ACLs, DNS, keys) via Terraform on HCP | Active |
 | [`dns/`](dns/) | Public DNS (Route53 + Cloudflare zones) via Terraform on HCP | Active |
 | [`proxmox/`](proxmox/) | pve1, the Proxmox host: its VMs via OpenTofu, and its host settings via a script | Active |
-| [`docker-01/`](docker-01/) | The Docker VM on pve1: its host setup, and the media apps moving from homelab-01 | In progress |
+| [`docker-01/`](docker-01/) | The Docker VM on pve1: its host setup, and how its apps are run | In progress |
+| [`compose/`](compose/) | docker-01's apps (Plex, Sonarr, qBittorrent and others, moving from homelab-01), deployed by Doco-CD from [`.doco-cd.yml`](.doco-cd.yml) | In progress |
 | [`homeassistant/`](homeassistant/) | Home Assistant's YAML config (HAOS on a Raspberry Pi), checked in CI and deployed over the tailnet | Active |
 
 History, all November 2026 and all still in the git history: the K3s cluster and Flux (`kubernetes/`) gave way to a Vultr VM running Docker Compose with Doco-CD (`compose/`, `vps/`), which gave way on 18 November to DigitalOcean App Platform (`do/`). Authentik (`authentik/`) was retired on 19 November: Fleet's SSO and IdP data come straight from Google Workspace (`google/`).
@@ -27,11 +28,12 @@ History, all November 2026 and all still in the git history: the K3s cluster and
 | `tailscale/**` | Plan on the PR, apply on merge ([`tailscale-terraform.yaml`](.github/workflows/tailscale-terraform.yaml)). |
 | `dns/**` | Validate and plan on the PR, apply on merge ([`dns-validate.yaml`](.github/workflows/dns-validate.yaml), [`dns-sync.yaml`](.github/workflows/dns-sync.yaml)). |
 | `proxmox/terraform/**` | Plan on the PR, apply on merge ([`proxmox-terraform.yaml`](.github/workflows/proxmox-terraform.yaml)). `proxmox/host/**` is applied by hand from a laptop. |
+| `compose/**` and `.doco-cd.yml` | Compose files checked on the PR ([`docker-01-validate.yaml`](.github/workflows/docker-01-validate.yaml)); Doco-CD on docker-01 deploys within 3 minutes of the merge. `docker-01/host/**` is applied by hand from a laptop, except Doco-CD's own Compose file, which Doco-CD deploys. |
 | `homeassistant/**` | Home Assistant's config check on the PR; on merge, the check again and then a deploy to the Pi over SSH through the tailnet ([`homeassistant-validate.yaml`](.github/workflows/homeassistant-validate.yaml)). |
 
 Terraform state lives in HCP Terraform (organization `kitzy_net`, local execution mode). CI secrets come from the 1Password `GitHub` vault.
 
-Image versions in `do/terraform/app.tf` and `do/backup/Dockerfile` are pinned. Renovate opens PRs for updates (see [`renovate.json`](renovate.json)). Fleet updates include release candidates. Major versions of the Terraform providers get PRs too; minor ones are picked up automatically, as no lock files are committed.
+Image versions in `do/terraform/app.tf` and `do/backup/Dockerfile` are pinned. Renovate opens PRs for updates (see [`renovate.json`](renovate.json)). Fleet updates include release candidates. Major versions of the Terraform providers get PRs too; minor ones are picked up automatically, as no lock files are committed. docker-01's images are pinned too, and all but their major updates merge themselves after 3 days.
 
 ## Where to look
 
@@ -40,6 +42,7 @@ Image versions in `do/terraform/app.tf` and `do/backup/Dockerfile` are pinned. R
 - **Tailnet policy and setup:** [`tailscale/README.md`](tailscale/README.md)
 - **DNS zones:** [`dns/README.md`](dns/README.md)
 - **The Proxmox host, its VMs, and rebuilding it:** [`proxmox/README.md`](proxmox/README.md)
+- **docker-01's apps, updates, secrets, and rebuilding:** [`docker-01/README.md`](docker-01/README.md)
 - **Home Assistant config and how to sync it with the Pi:** [`homeassistant/README.md`](homeassistant/README.md)
 
 ## Related documentation
