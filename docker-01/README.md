@@ -96,7 +96,7 @@ Doco-CD reads secrets from 1Password when it deploys. Only the references are in
 
 | Item | Field | Used by |
 |------|-------|---------|
-| `Sonarr` | `api_key` | Unpackerr, decluttarr |
+| `Sonarr API` | `api_key` | Unpackerr, decluttarr |
 | `Radarr` | `api_key` | Unpackerr, decluttarr |
 | `qBittorrent` | `username`, `password` | qbit-manage, decluttarr |
 | `ProtonVPN docker-01` | `wireguard_private_key` | gluetun |
