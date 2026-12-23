@@ -1,0 +1,11 @@
+[Unit]
+Description=Unfinished torrents (third disk, not backed up)
+
+[Mount]
+What=/dev/disk/by-label/incomplete
+Where=/srv/incomplete-downloads
+Type=ext4
+Options=noatime,discard
+
+[Install]
+WantedBy=multi-user.target

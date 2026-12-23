@@ -30,7 +30,7 @@ services:
       - /srv/appdata/prowlarr:/config
     networks: [media]
     restart: unless-stopped
-    mem_limit: 512m
+    mem_limit: 1g
     healthcheck:
       test: ["CMD", "curl", "-fsS", "-o", "/dev/null", "http://localhost:9696/ping"]
       interval: 30s
@@ -139,10 +139,10 @@ services:
       start_period: 5m
       start_interval: 5s
 
-  # Unpacks downloads for Sonarr and Radarr, and anything else dropped in the
-  # downloads folder. Its defaults already do the rest: torrents only, unpacked
-  # files deleted 5 minutes after import (10 in the watched folder), originals
-  # kept.
+  # Unpacks downloads for Sonarr and Radarr. Its defaults already do the rest:
+  # torrents only, unpacked files deleted 5 minutes after import, originals kept.
+  # Don't add UN_FOLDER_0_PATH: watching the whole downloads folder unpacked
+  # everything a second time and left the copies there.
   unpackerr:
     image: golift/unpackerr:1.1.1@sha256:47eadf047bafaa7a7033a667673b75aec9926ea07c2fa786294a3a244ccae11f
     container_name: unpackerr
@@ -156,7 +156,6 @@ services:
       UN_RADARR_0_URL: http://radarr:7878
       UN_RADARR_0_API_KEY: ${RADARR_API_KEY:?RADARR_API_KEY is required}
       UN_RADARR_0_PATHS_0: /plex/downloads
-      UN_FOLDER_0_PATH: /plex/downloads
       # Its own web UI, kept inside the container for the healthcheck.
       UN_WEBSERVER_LISTEN_ADDR: 127.0.0.1:5656
     volumes:
@@ -296,7 +295,7 @@ configs:
         protected_tag: Don't Kill
       job_defaults:
         max_strikes: 3
-        min_days_between_searches: 7
+        min_days_between_searches: 30
       jobs:
         remove_failed_downloads:
         remove_failed_imports:

@@ -47,6 +47,19 @@ resource "proxmox_virtual_environment_vm" "docker_01" {
     ssd          = true
   }
 
+  # Unfinished torrents. Kept off the main disk so that a big download can't fill
+  # it, and out of the nightly backups. Mounted by label at
+  # /srv/incomplete-downloads (docker-01/host).
+  disk {
+    interface    = "scsi2"
+    datastore_id = "local-zfs"
+    size         = 500
+    backup       = false
+    discard      = "on"
+    iothread     = true
+    ssd          = true
+  }
+
   # The CPU's graphics chip, for Plex's hardware transcoding. The mapping is
   # created by proxmox/host/apply.sh.
   hostpci {

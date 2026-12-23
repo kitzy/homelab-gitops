@@ -90,20 +90,23 @@ for svc, conf in ((json.load(sys.stdin) or {}).get("Services") or {}).items():
 fi
 
 # --- Disks and mounts ----------------------------------------------------------
-# The second disk (scsi1) is formatted only if it is completely blank.
-if [ ! -e /dev/disk/by-label/plex-media ]; then
-  DISK=/dev/disk/by-id/scsi-0QEMU_QEMU_HARDDISK_drive-scsi1
-  if [ ! -e "$DISK" ]; then
-    echo "note: the Plex media disk (scsi1) isn't attached yet"
-  elif [ -n "$(blkid -p "$DISK" || true)" ]; then
-    echo "error: $DISK has data on it but no plex-media label" >&2
+# disk NAME LABEL: format an extra disk, only if it is completely blank.
+disk() {
+  local dev=/dev/disk/by-id/scsi-0QEMU_QEMU_HARDDISK_drive-$1
+  if [ -e "/dev/disk/by-label/$2" ]; then return; fi
+  if [ ! -e "$dev" ]; then
+    echo "note: the $2 disk ($1) isn't attached yet"
+  elif [ -n "$(blkid -p "$dev" || true)" ]; then
+    echo "error: $dev has data on it but no $2 label" >&2
     exit 1
   else
-    run "format the Plex media disk" mkfs.ext4 -q -m 0 -L plex-media "$DISK"
+    run "format the $2 disk" mkfs.ext4 -q -m 0 -L "$2" "$dev"
     if [ "$MODE" = apply ]; then udevadm settle; fi
   fi
-fi
-for u in mnt-plex.mount 'mnt-plex\x2dmedia.mount'; do
+}
+disk scsi1 plex-media
+disk scsi2 incomplete
+for u in mnt-plex.mount 'mnt-plex\x2dmedia.mount' 'srv-incomplete\x2ddownloads.mount'; do
   systemctl is-enabled -q "$u" 2>/dev/null || run "enable $u" systemctl enable "$u"
 done
 [ -d /srv/appdata ] || run "create /srv/appdata" install -d -m 755 /srv/appdata
