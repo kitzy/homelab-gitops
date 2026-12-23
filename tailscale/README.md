@@ -118,7 +118,7 @@ tofu plan
 
 | Tag | Owner | Used by |
 |-----|-------|---------|
-| `tag:server` | `autogroup:admin` | pve1, homelab-01, nova |
+| `tag:server` | `autogroup:admin` | pve1, nova |
 | `tag:docker` | `autogroup:admin` | docker-01. The only tag that may host the `svc:` apps |
 | `tag:mgmt` | `autogroup:admin` | glkvm (out-of-band KVM) |
 | `tag:router` | `autogroup:admin` | Subnet routers and exit nodes |
@@ -127,38 +127,6 @@ tofu plan
 | `tag:ci-proxmox` | `autogroup:admin` | Ephemeral GitHub Actions runners that manage VMs; the Proxmox API (8006) on pve1 only |
 
 The K3s tags (`tag:k8s`, `tag:k8s-operator`) were removed with the cluster in November 2026. `tag:ci` was removed with them and came back for the Home Assistant deploy.
-
-### Services exposed with Tailscale Serve
-
-homelab-01's media apps are reachable from your devices only, through Tailscale
-Serve. The grant in [`policy.hujson`](policy.hujson) opens these ports on
-homelab-01 alone (the `homelab-01` host alias), not on every `tag:server` box.
-
-| App | URL | Serve mode |
-|-----|-----|------------|
-| qBittorrent | `https://homelab-01.<tailnet>.ts.net:8080` | `--https` |
-| Sonarr | `https://homelab-01.<tailnet>.ts.net:8989` | `--https` |
-| Bazarr | `https://homelab-01.<tailnet>.ts.net:6767` | `--https` |
-| Radarr | `http://homelab-01:7878` | `--http` |
-| Prowlarr | `http://homelab-01:9696` | `--http` |
-
-Radarr and Prowlarr use `--http` because their form login redirects to an
-`http://` URL, ignoring `X-Forwarded-Proto`, and an HTTPS Serve port rejects
-that with a 400. Traffic is still encrypted by WireGuard.
-
-**The Serve config is not in this repo.** It is per-node state in tailscaled on
-homelab-01, so a rebuilt host loses it. The apps publish their ports on
-`127.0.0.1` only (`kitzy/docker-arr-stack` and `kitzy/docker-torrent-stack`), and
-Serve proxies to them. To recreate it on homelab-01:
-
-```bash
-for p in 8080 8989 6767; do sudo tailscale serve --bg --https=$p http://127.0.0.1:$p; done
-for p in 7878 9696; do sudo tailscale serve --bg --http=$p http://127.0.0.1:$p; done
-tailscale serve status
-```
-
-Adding an app means three changes: a `127.0.0.1` port in its stack repo, its
-port in the homelab-01 grant, and a `tailscale serve` line above.
 
 ### Tailscale Services on docker-01
 
@@ -181,7 +149,7 @@ Three files describe each one:
 | [`policy.hujson`](policy.hujson) | Your devices may reach it, and only `tag:docker` may host it, with no approval by hand |
 | [`../docker-01/host/files/etc/tailscale/services`](../docker-01/host/files/etc/tailscale/services) | The app's port on docker-01. Applied by `docker-01/host/apply.sh` |
 
-docker-01 has its own tag rather than `tag:server`, because any machine with the approved tag can take over a service's name. pve1, homelab-01 and nova have no reason to. It also leaves out `tag:server`'s Proxmox port (8006).
+docker-01 has its own tag rather than `tag:server`, because any machine with the approved tag can take over a service's name. pve1 and nova have no reason to. It also leaves out `tag:server`'s Proxmox port (8006).
 
 Sonarr, Radarr and Prowlarr send their login to `http://` unless they trust the proxy in front of them. `compose/arr` sets that with `<APP>__SERVER__TRUSTEDNETWORKS`.
 

@@ -9,7 +9,7 @@
 //
 // Device -> tag mapping (apply with `tailscale up --advertise-tags=...`; see
 // tailscale/README.md):
-//   tag:server  -> pve1, homelab-01, nova
+//   tag:server  -> pve1, nova
 //   tag:docker  -> docker-01 (the only host allowed to serve the svc: apps)
 //   tag:mgmt    -> glkvm   (out-of-band KVM)
 //   tag:router  -> somerset-pi, woolston-gateway, middlesex-pi, piscataway-pi
@@ -26,8 +26,8 @@
 
 	// Single-host aliases, for grants that shouldn't cover a whole tag.
 	"hosts": {
-		"homelab-01": "100.107.224.18",
-		"pve1":       "100.64.192.15",
+		"nova": "100.95.176.124", // only used in the tests below
+		"pve1": "100.64.192.15",
 	},
 
 	"grants": [
@@ -37,15 +37,6 @@
 			"src": ["autogroup:member"],
 			"dst": ["tag:server"],
 			"ip":  ["tcp:22", "tcp:8006"],
-		},
-		// homelab-01's media apps, each on its own port over Tailscale Serve:
-		// HTTPS for qBittorrent 8080, Sonarr 8989 and Bazarr 6767; plain HTTP
-		// for Radarr 7878 and Prowlarr 9696, whose login redirects to http://.
-		// See README.md "Services exposed with Tailscale Serve".
-		{
-			"src": ["autogroup:member"],
-			"dst": ["homelab-01"],
-			"ip":  ["tcp:8080", "tcp:8989", "tcp:7878", "tcp:9696", "tcp:6767"],
 		},
 		// docker-01: SSH only. Its apps are the services below.
 		{
@@ -107,7 +98,7 @@
 				"10.54.1.0/24",    // somerset-pi
 				"10.113.1.0/24",   // middlesex-pi (Mgmt, VLAN 1)
 				"10.113.10.0/24",  // middlesex-pi (General, VLAN 10)
-				"10.113.20.0/24",  // middlesex-pi (Servers, VLAN 20: NAS .10, homelab-01 .11)
+				"10.113.20.0/24",  // middlesex-pi (Servers, VLAN 20: NAS .10)
 				"10.113.30.0/24",  // middlesex-pi (Fleet Lab, VLAN 30)
 				"10.113.40.0/24",  // middlesex-pi (AV, VLAN 40)
 				"10.62.1.0/24",    // piscataway-pi
@@ -193,13 +184,13 @@
 		{
 			"src":    "tag:ci",
 			"accept": ["tag:homeassistant:22"],
-			"deny":   ["tag:homeassistant:443", "tag:server:22", "tag:mgmt:443", "tag:router:22", "homelab-01:8989", "pve1:8006", "tag:docker:22"],
+			"deny":   ["tag:homeassistant:443", "tag:server:22", "tag:mgmt:443", "tag:router:22", "pve1:8006", "tag:docker:22"],
 		},
 		// Proxmox CI reaches only pve1's API: no SSH, and no other server.
 		{
 			"src":    "tag:ci-proxmox",
 			"accept": ["pve1:8006"],
-			"deny":   ["pve1:22", "homelab-01:22", "homelab-01:8006", "tag:homeassistant:22", "tag:mgmt:443", "tag:router:22", "tag:docker:22"],
+			"deny":   ["pve1:22", "nova:22", "nova:8006", "tag:homeassistant:22", "tag:mgmt:443", "tag:router:22", "tag:docker:22"],
 		},
 		// Neither CI tag reaches docker-01's apps.
 		{
