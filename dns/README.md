@@ -26,7 +26,7 @@ State is encrypted and stored in the Cloudflare R2 bucket `kitzy-tofu-state`
 passphrase are set up once for every OpenTofu root in this repo: see
 [`tailscale/README.md`](../tailscale/README.md#one-time-setup). State moved off
 HCP Terraform in December 2026 (HCSEC-2026-64) and was rebuilt by importing the
-live zones and records (`terraform/imports.tf`).
+live zones and records.
 
 CI reads every secret from the 1Password `GitHub` vault:
 
