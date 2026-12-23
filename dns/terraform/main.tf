@@ -238,10 +238,11 @@ locals {
           name      = record.name
           type      = record.type
           ttl       = record.proxied ? 1 : record.ttl # Cloudflare requires TTL=1 for proxied records
-          content   = upper(record.type) == "MX" ? split(" ", value)[1] : (upper(record.type) == "TXT" ? "\"${value}\"" : value)
-          priority  = upper(record.type) == "MX" ? tonumber(split(" ", value)[0]) : null
-          proxied   = record.proxied
-          key       = "${record.zone_name}_${record.name}_${record.type}_${value_idx}"
+          # A TXT string holds 255 characters at most. A longer value is split into several.
+          content  = upper(record.type) == "MX" ? split(" ", value)[1] : (upper(record.type) == "TXT" ? "\"${join("\" \"", regexall(".{1,255}", value))}\"" : value)
+          priority = upper(record.type) == "MX" ? tonumber(split(" ", value)[0]) : null
+          proxied  = record.proxied
+          key      = "${record.zone_name}_${record.name}_${record.type}_${value_idx}"
         }
       ]
     ]) : r.key => r

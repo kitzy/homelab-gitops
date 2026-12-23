@@ -265,7 +265,8 @@ def main():
                 # TXT records in Cloudflare API are returned with surrounding quotes
                 # Strip them for comparison with YAML values
                 if rtype == "TXT" and content and content.startswith('"') and content.endswith('"'):
-                    content = content[1:-1]
+                    # Longer values are split into several strings. Join them again.
+                    content = content[1:-1].replace('" "', '')
                 
                 key = (name, rtype, content)
                 if key not in defined:
