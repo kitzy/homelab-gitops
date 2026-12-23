@@ -42,7 +42,15 @@ services:
     networks: [media]
     restart: unless-stopped
     mem_limit: 256m
-    # The healthcheck is the image's own: it passes once the VPN is up.
+    # The image's own check, but with two minutes to recover instead of 15 seconds.
+    # gluetun reconnects a dead VPN by itself. Doco-CD restarts unhealthy
+    # containers, and restarting this one takes qBittorrent down with it.
+    healthcheck:
+      test: ["CMD-SHELL", "/gluetun-entrypoint healthcheck"]
+      interval: 5s
+      timeout: 5s
+      retries: 24
+      start_period: 10s
 
   qbittorrent:
     # renovate: datasource=github-releases depName=linuxserver/docker-qbittorrent
