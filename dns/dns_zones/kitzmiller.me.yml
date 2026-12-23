@@ -8,16 +8,6 @@ records:
     values:
       - "achiel.ns.cloudflare.com"
       - "ullis.ns.cloudflare.com"
-  - name: "*"
-    ttl: 300
-    type: CNAME
-    values:
-      - "home.kitzy.net"
-  - name: "kitzmiller.me"
-    ttl: 300
-    type: CNAME
-    values:
-      - "home.kitzy.net"
   - name: "kitzmiller.me"
     type: "MX"
     ttl: 300

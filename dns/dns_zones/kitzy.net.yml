@@ -2,15 +2,6 @@ zone_name: "kitzy.net"
 providers:
   - cloudflare
 
-# Records written by something other than this repo. Terraform never sees them
-# and dns-cleanup leaves them alone.
-#   home: the homelab's dynamic public IP, kept current by the cloudflare-ddns
-#   container on homelab-01 (kitzy/docker-webservices-stack). Sites served by
-#   nginx-proxy-manager CNAME to home.kitzy.net.
-externally_managed:
-  - name: "home"
-    type: A
-
 redirects:
   - from: ["kitzy.net", "www"]
     to: "https://kitzy.com"
@@ -45,11 +36,6 @@ records:
     type: CNAME
     values:
       - "statuspage.betteruptime.com"
-  - name: "*"
-    ttl: 300
-    type: CNAME
-    values:
-      - "home.kitzy.net"
   # Only here so that Cloudflare answers for the redirects above. The target is
   # never used, but has to exist.
   - name: "kitzy.net"
