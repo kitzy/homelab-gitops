@@ -171,6 +171,7 @@ A Tailscale Service has its own name and address in the tailnet, separate from t
 | Radarr | `https://radarr.<tailnet>.ts.net` |
 | Prowlarr | `https://prowlarr.<tailnet>.ts.net` |
 | Bazarr | `https://bazarr.<tailnet>.ts.net` |
+| Tautulli | `https://tautulli.<tailnet>.ts.net` |
 
 Three files describe each one:
 

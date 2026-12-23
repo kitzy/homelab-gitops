@@ -43,6 +43,7 @@ App files are owned by UID 996 and GID 988, which match the media on the NAS.
 | Stack | Apps | Reached at |
 |-------|------|------------|
 | [`plex`](../compose/plex/) | Plex | TCP 32400, the only port open on the LAN |
+| [`tautulli`](../compose/tautulli/) | Tautulli | `127.0.0.1`, for Tailscale Serve |
 | [`arr`](../compose/arr/) | Sonarr, Radarr, Prowlarr, Bazarr | `127.0.0.1`, for Tailscale Serve |
 | | Overseerr | The Cloudflare tunnel |
 | | Unpackerr, FlareSolverr, qbit-manage, decluttarr | Other apps only |
