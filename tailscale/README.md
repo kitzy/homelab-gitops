@@ -17,7 +17,7 @@ auth keys, and device authorization planned (see [Roadmap](#roadmap)).
 | [`terraform.tf`](terraform.tf) | R2 `s3` backend, state encryption, provider versions |
 | [`providers.tf`](providers.tf) | Tailscale provider (OAuth via env vars) |
 | [`acl.tf`](acl.tf) | `tailscale_acl` resource — applies `policy.hujson` |
-| [`services.tf`](services.tf) | `tailscale_service` — names for docker-01's apps |
+| [`services.tf`](services.tf) | `tailscale_service` — names for the Docker hosts' apps |
 | [`dns.tf`](dns.tf) | `tailscale_dns_preferences` — MagicDNS (the only DNS setting currently in use) |
 | [`tailnet-settings.tf`](tailnet-settings.tf) | `tailscale_tailnet_settings` — tailnet-wide admin settings; locks ACL editing to GitOps |
 | [`contacts.tf`](contacts.tf) | `tailscale_contacts` — account/support/security contact emails |
@@ -141,14 +141,15 @@ A Tailscale Service has its own name and address in the tailnet, separate from t
 | Prowlarr | `https://prowlarr.<tailnet>.ts.net` |
 | Bazarr | `https://bazarr.<tailnet>.ts.net` |
 | Tautulli | `https://tautulli.<tailnet>.ts.net` |
+| n8n (on docker-02) | `https://n8n.<tailnet>.ts.net` |
 
 Three files describe each one:
 
 | File | What it says |
 |------|--------------|
 | [`services.tf`](services.tf) | The service exists, on port 443 |
-| [`policy.hujson`](policy.hujson) | Your devices may reach it, and only `tag:docker` may host it, with no approval by hand |
-| [`../docker-01/host/files/etc/tailscale/services`](../docker-01/host/files/etc/tailscale/services) | The app's port on docker-01. Applied by `docker-01/host/apply.sh` |
+| [`policy.hujson`](policy.hujson) | Your devices may reach it, and only its host's tag (`tag:docker` or `tag:docker-02`) may serve it, with no approval by hand |
+| [`../docker-01/host/files/etc/tailscale/services`](../docker-01/host/files/etc/tailscale/services) | The app's port on docker-01. Applied by `docker-01/host/apply.sh`. docker-02 has its own copy of this file |
 
 docker-01 has its own tag rather than `tag:server`, because any machine with the approved tag can take over a service's name. pve1 and nova have no reason to. It also leaves out `tag:server`'s Proxmox port (8006).
 

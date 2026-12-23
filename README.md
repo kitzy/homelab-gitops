@@ -15,7 +15,7 @@ This repository is the single source of truth for the homelab. Each top-level di
 | [`proxmox/`](proxmox/) | pve1, the Proxmox host: its VMs via OpenTofu, and its host settings via a script | Active |
 | [`docker-01/`](docker-01/) | The Docker VM on pve1: its host setup, and how its apps are run | Active |
 | [`docker-02/`](docker-02/) | A second Docker VM, for apps that hold private data or control other machines | In progress |
-| [`compose/`](compose/) | docker-01's apps (Plex, Sonarr, qBittorrent and others), deployed by Doco-CD from [`.doco-cd.yml`](.doco-cd.yml) | Active |
+| [`compose/`](compose/) | The apps on docker-01 (Plex, Sonarr, qBittorrent and others) and docker-02 (n8n), deployed by Doco-CD from [`.doco-cd.yml`](.doco-cd.yml) and [`.doco-cd.docker-02.yml`](.doco-cd.docker-02.yml) | Active |
 | [`homeassistant/`](homeassistant/) | Home Assistant's YAML config (HAOS on a Raspberry Pi), checked in CI and deployed over the tailnet | Active |
 
 History, all November 2026 and all still in the git history: the K3s cluster and Flux (`kubernetes/`) gave way to a Vultr VM running Docker Compose with Doco-CD (`compose/`, `vps/`), which gave way on 18 November to DigitalOcean App Platform (`do/`). Authentik (`authentik/`) was retired on 19 November: Fleet's SSO and IdP data come straight from Google Workspace (`google/`).
