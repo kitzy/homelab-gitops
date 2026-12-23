@@ -24,6 +24,9 @@ services:
       # Tailscale Serve arrives from the media network's gateway. Trusting its
       # X-Forwarded-Proto keeps the login on https://.
       PROWLARR__SERVER__TRUSTEDNETWORKS: 172.30.0.1/32
+      # These apps skip the login for local addresses. This counts Tailscale's IPv4
+      # addresses as local too, as its IPv6 ones already are.
+      PROWLARR__AUTH__TRUSTCGNATIPADDRESSES: "true"
     ports:
       - "127.0.0.1:9696:9696"
     volumes:
@@ -49,6 +52,7 @@ services:
       PUID: "996"
       PGID: "988"
       SONARR__SERVER__TRUSTEDNETWORKS: 172.30.0.1/32 # see prowlarr
+      SONARR__AUTH__TRUSTCGNATIPADDRESSES: "true"
     ports:
       - "127.0.0.1:8989:8989"
     volumes:
@@ -75,6 +79,7 @@ services:
       PUID: "996"
       PGID: "988"
       RADARR__SERVER__TRUSTEDNETWORKS: 172.30.0.1/32 # see prowlarr
+      RADARR__AUTH__TRUSTCGNATIPADDRESSES: "true"
     ports:
       - "127.0.0.1:7878:7878"
     volumes:
