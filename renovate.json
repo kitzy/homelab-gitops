@@ -21,7 +21,7 @@
     {
       "customType": "regex",
       "description": "Most of docker-01's images, each annotated with a `# renovate: datasource=... depName=...` comment on the line above. Looked up as GitHub releases, because minimumReleaseAge holds an update forever if it has no publish date: ghcr.io never gives one, and Docker Hub only gives them to anonymous clients for images with fewer than 1,000 tags.",
-      "managerFilePatterns": ["/^compose/[^/]+/compose\\.ya?ml$/", "/^docker-01/host/files/opt/doco-cd/compose\\.yaml$/"],
+      "managerFilePatterns": ["/^compose/[^/]+/compose\\.ya?ml$/", "/^docker-0\\d/host/files/opt/doco-cd/compose\\.yaml$/"],
       "matchStrings": [
         "#\\s*renovate:\\s*datasource=(?<datasource>\\S+)\\s+depName=(?<depName>\\S+)\\s*\\n\\s*image:\\s*[^\\s:]+:(?<currentValue>[^\\s@]+)"
       ]
@@ -68,7 +68,7 @@
     },
     {
       "description": "docker-01's apps: digest, patch and minor updates merge themselves overnight once they are 3 days old, and Doco-CD deploys them. Renovate does the merging (platformAutomerge off), because main has no required checks for GitHub to wait on.",
-      "matchFileNames": ["compose/**", "docker-01/host/files/opt/doco-cd/**"],
+      "matchFileNames": ["compose/**", "docker-0*/host/files/opt/doco-cd/**"],
       "minimumReleaseAge": "3 days",
       "labels": ["docker-01"],
       "matchUpdateTypes": ["minor", "patch", "digest", "pinDigest"],
@@ -78,7 +78,7 @@
     },
     {
       "description": "docker-01's apps: major updates get a PR only once ticked on the Dependency Dashboard. Several change their database for good, so read the release notes first.",
-      "matchFileNames": ["compose/**", "docker-01/host/files/opt/doco-cd/**"],
+      "matchFileNames": ["compose/**", "docker-0*/host/files/opt/doco-cd/**"],
       "minimumReleaseAge": "3 days",
       "labels": ["docker-01"],
       "matchUpdateTypes": ["major"],

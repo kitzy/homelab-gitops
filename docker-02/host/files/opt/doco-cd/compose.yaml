@@ -1,0 +1,43 @@
+# Doco-CD: polls this repo and deploys the stacks in .doco-cd.docker-02.yml,
+# including this one. docker-02/host/remote.sh starts it the first time; after
+# that it updates itself.
+name: doco-cd
+
+services:
+  doco-cd:
+    # renovate: datasource=github-releases depName=kimdre/doco-cd
+    image: ghcr.io/kimdre/doco-cd:0.144.0
+    # No container_name: an update briefly runs two copies.
+    restart: unless-stopped
+    environment:
+      TZ: America/New_York
+      LOG_LEVEL: info
+      SELF_UPDATE_ENABLED: "true"
+      # The repo is public, so no Git token is needed.
+      POLL_CONFIG: |
+        - url: https://github.com/kitzy/homelab-gitops.git
+          reference: refs/heads/main
+          target: docker-02 # reads .doco-cd.docker-02.yml
+          interval: 180
+      SECRET_PROVIDER: 1password
+      SECRET_PROVIDER_ACCESS_TOKEN_FILE: /run/secrets/op_token
+      # Keeps the service account well under 1Password's rate limits.
+      SECRET_PROVIDER_CACHE_ENABLED: "true"
+      SECRET_PROVIDER_CACHE_TTL: 15m
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      # A 1Password service account token, written by hand (docker-02/README.md).
+      - /opt/doco-cd/op_token:/run/secrets/op_token:ro
+      - data:/data
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 512m
+    healthcheck: # the image's built-in healthcheck command
+      start_period: 30s
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
+volumes:
+  data:
+    name: doco-cd_data

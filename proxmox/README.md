@@ -16,10 +16,11 @@ Not managed here: the installer's choices (disks, hostname), Proxmox updates, an
 | VM | ID | Address | Purpose |
 |----|----|---------|---------|
 | `docker-01` | 113 | `10.113.20.13` | Docker Compose host: see [`docker-01/`](../docker-01/) |
+| `docker-02` | 114 | `10.113.20.14` | Docker Compose host for private apps: see [`docker-02/`](../docker-02/) |
 
-`docker-01` installs its own Debian and Docker updates every day and reboots at 04:00 when one needs it. Its first-boot setup is [`docker-01-user-data.yaml`](host/files/var/lib/vz/snippets/docker-01-user-data.yaml), which cloud-init reads once. Changing it does nothing to a running VM.
+Both install their own Debian and Docker updates every day and reboot at 04:00 when one needs it. Their first-boot setup is in [`host/files/var/lib/vz/snippets/`](host/files/var/lib/vz/snippets/), which cloud-init reads once. Changing it does nothing to a running VM.
 
-The VM has `prevent_destroy`, so a plan that would delete or replace it fails.
+Both have `prevent_destroy`, so a plan that would delete or replace one fails.
 
 `docker-01` holds the CPU's graphics chip, for Plex's hardware transcoding, so a screen plugged into pve1 goes blank once that VM starts. If you need the console, stop the VM and reboot pve1. Its second and third disks, for Plex's preview thumbnails and unfinished torrents, are left out of backups.
 

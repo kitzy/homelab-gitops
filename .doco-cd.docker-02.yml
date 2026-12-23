@@ -1,0 +1,15 @@
+# yaml-language-server: $schema=https://doco.cd/v0.144/schemas/deploy.schema.json
+#
+# What Doco-CD deploys on docker-02, one YAML document per stack. docker-01's
+# stacks are in .doco-cd.yml. See docker-02/README.md.
+#
+# - `name` is the Compose project name. Never change it, or the old containers
+#   are orphaned.
+# - Secrets are read from 1Password through a read-only service account on the
+#   docker-02 vault. It can't read the Homelab vault, and docker-01 can't read
+#   this one.
+
+# Doco-CD updates itself. It starts a second copy, waits for it to be healthy,
+# and only then steps aside; a version that never gets healthy is discarded.
+name: doco-cd
+working_dir: docker-02/host/files/opt/doco-cd
