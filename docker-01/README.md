@@ -30,9 +30,9 @@ Then run `host/apply.sh --apply`. It serves each app listed in [`host/files/etc/
 | `/srv/appdata/<app>` | Each app's settings and database, on the main disk | Nightly, with the VM |
 | `/mnt/plex-media` | Plex's `Media` folder (preview thumbnails), on the second disk | No, Plex can regenerate it |
 | `/mnt/plex` | Media and downloads, on the NAS over NFS | By the NAS |
-| `/srv/incomplete-downloads` | Unfinished torrents, on the main disk | Nightly, with the VM |
+| `/srv/incomplete-downloads` | Unfinished torrents, on the third disk | No, they can be downloaded again |
 
-Docker starts only once both mounts are up. Otherwise the apps would see an empty library and could act on it.
+Docker starts only once all three mounts are up. Otherwise the apps could see an empty library and act on it, or torrents could fill the main disk.
 
 App files are owned by UID 996 and GID 988, which match the media on the NAS.
 
