@@ -70,6 +70,19 @@ records:
       - "keybase-site-verification=t-u9Qz4iU7oOd4DMKH0FHW69b_Xo-oCXh7dTaPxmmb0"
       - "google-site-verification=RCPsMhka0hUhhhjWGMPboyjoMoFiNMMlyntpCQsjlvg"
       - "1password-site-verification=UFL2MKVZ6JABTLXTDKHM7ARGEQ"
+      - "v=spf1 include:_spf.google.com ~all"
+  # Google signs mail with the matching private key.
+  - name: "google._domainkey"
+    ttl: 300
+    type: TXT
+    values:
+      - "v=DKIM1; k=rsa; p=MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAzEpV2CE6KCPJvBGKxQEHHUfdxsvBIuERipuYPPXrfHeNjsvv/+iP4orE8mDhaJNQjo9qNddOjjnjknKAEnsM3hF/C104RY59hA6p88nyk+zoO+X5aqqMz/yOWt3Ql6p0JJlIMmcE0qlv87FiU/yG7mSuP/Ibrbz3MVkVh415DupF+fZGAdGMPhNbg9FoHLK71pPReVnVsPHkWoTeHEOgWyeODL4WRs8ggH8Z2A8IoCepVo2BysFxwBgILERNkiWrnZwflBbDf3MCfBH255Wr44ck5Td5Xhf5wfmDbDiIBnoSAbkunMdHP35LuLVvX1dJFLA09eR/REZTI9GW50re3QIDAQAB"
+  # Blocks nothing for now. Change to p=reject once Seerr's mail passes.
+  - name: "_dmarc"
+    ttl: 300
+    type: TXT
+    values:
+      - "v=DMARC1; p=none; adkim=r; aspf=r"
   # DigitalOcean App Platform app (do/terraform). DNS-only: a proxied
   # record breaks App Platform's certificate renewal.
   - name: "fleet"
