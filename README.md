@@ -13,8 +13,8 @@ This repository is the single source of truth for the homelab. Each top-level di
 | [`tailscale/`](tailscale/) | Tailnet config (ACLs, DNS, keys) via Terraform on HCP | Active |
 | [`dns/`](dns/) | Public DNS (Route53 + Cloudflare zones) via Terraform on HCP | Active |
 | [`proxmox/`](proxmox/) | pve1, the Proxmox host: its VMs via OpenTofu, and its host settings via a script | Active |
-| [`docker-01/`](docker-01/) | The Docker VM on pve1: its host setup, and how its apps are run | In progress |
-| [`compose/`](compose/) | docker-01's apps (Plex, Sonarr, qBittorrent and others, moving from homelab-01), deployed by Doco-CD from [`.doco-cd.yml`](.doco-cd.yml) | In progress |
+| [`docker-01/`](docker-01/) | The Docker VM on pve1: its host setup, and how its apps are run | Active |
+| [`compose/`](compose/) | docker-01's apps (Plex, Sonarr, qBittorrent and others), deployed by Doco-CD from [`.doco-cd.yml`](.doco-cd.yml) | Active |
 | [`homeassistant/`](homeassistant/) | Home Assistant's YAML config (HAOS on a Raspberry Pi), checked in CI and deployed over the tailnet | Active |
 
 History, all November 2026 and all still in the git history: the K3s cluster and Flux (`kubernetes/`) gave way to a Vultr VM running Docker Compose with Doco-CD (`compose/`, `vps/`), which gave way on 18 November to DigitalOcean App Platform (`do/`). Authentik (`authentik/`) was retired on 19 November: Fleet's SSO and IdP data come straight from Google Workspace (`google/`).

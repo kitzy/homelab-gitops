@@ -110,7 +110,7 @@ for u in mnt-plex.mount 'mnt-plex\x2dmedia.mount' 'srv-incomplete\x2ddownloads.m
   systemctl is-enabled -q "$u" 2>/dev/null || run "enable $u" systemctl enable "$u"
 done
 [ -d /srv/appdata ] || run "create /srv/appdata" install -d -m 755 /srv/appdata
-# Folders that aren't copied from homelab-01. Docker would create them as root,
+# Folders the apps expect. Docker would create them as root,
 # and the apps run as 996:988.
 for d in /srv/incomplete-downloads /srv/appdata/plex-transcode /srv/appdata/qbit-manage; do
   [ "$(stat -c %u:%g "$d" 2>/dev/null)" = 996:988 ] ||

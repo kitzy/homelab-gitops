@@ -68,7 +68,7 @@ Turning a stack off means Doco-CD stops deploying it, but **containers that are 
 docker compose -p torrent down
 ```
 
-Never run a stack on homelab-01 and docker-01 at once. Two copies of qBittorrent would fight over the same files, and two VPN sessions would share one key.
+Never run a second copy of a stack on another machine at the same time. Two copies of qBittorrent would fight over the same files, and two VPN sessions would share one key.
 
 ### Day to day
 

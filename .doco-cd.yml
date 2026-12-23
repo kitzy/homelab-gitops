@@ -7,7 +7,7 @@
 # `profiles: [enabled]` is on. Turning a stack off again does not stop containers
 # that are already running: see "Turning a stack on or off" in the README.
 #
-# Never run a stack here and on homelab-01 at once. Two copies of qBittorrent
+# Never run a second copy of a stack elsewhere at once. Two copies of qBittorrent
 # would fight over the same files, and two VPN sessions would share one key.
 #
 # - `name` is the Compose project name. Never change it, or the old containers

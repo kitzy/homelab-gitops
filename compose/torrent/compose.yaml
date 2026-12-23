@@ -7,8 +7,8 @@
 # Secrets (from 1Password through .doco-cd.yml): WIREGUARD_PRIVATE_KEY,
 # GLUETUN_API_KEY
 #
-# Off until `profiles: [enabled]` in .doco-cd.yml. Never run it here and on
-# homelab-01 at once.
+# Off until `profiles: [enabled]` in .doco-cd.yml. Never run a second
+# copy elsewhere at the same time: both would share one VPN key.
 
 services:
   gluetun:
