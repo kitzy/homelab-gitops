@@ -2,6 +2,9 @@ zone_name: "kitzy.com"
 providers:
   - cloudflare
 redirects:
+  - from: ["www"]
+    to: "https://kitzy.com"
+    keep_path: true
   # Not www or the bare domain: they have records of their own.
   - from: ["*"]
     to: "https://kitzy.com"

@@ -43,7 +43,7 @@ resource "cloudflare_ruleset" "redirects" {
 
   rules = [
     for r in each.value : {
-      ref         = "to_${replace(trimprefix(r.to, "https://"), "/[^a-z0-9]+/", "_")}"
+      ref         = replace(replace("${r.from}_to_${trimprefix(r.to, "https://")}", "*", "any"), "/[^a-z0-9]+/", "_")
       description = "${r.from} to ${r.to}"
       expression  = r.expression
       action      = "redirect"
@@ -62,4 +62,11 @@ resource "cloudflare_ruleset" "redirects" {
 
   # The proxied records exist first, so there is something to redirect.
   depends_on = [cloudflare_dns_record.this]
+}
+
+# Made in the dashboard before this file existed. A zone can only have one, so it
+# is taken over, not created. Can go once applied.
+import {
+  to = cloudflare_ruleset.redirects["kitzy.com"]
+  id = "zones/${cloudflare_zone.this["kitzy.com"].id}/8516806b2cbb4747a4881f23c77ca4ef"
 }
