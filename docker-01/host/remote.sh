@@ -6,12 +6,13 @@ MODE=$2
 changed=()
 
 # run DESCRIPTION COMMAND...: print the change, and make it only when applying.
+# This script arrives on stdin, so commands mustn't read from it.
 run() {
   local what=$1
   shift
   echo "change: $what"
   changed+=("$what")
-  if [ "$MODE" = apply ]; then "$@" >/dev/null; fi
+  if [ "$MODE" = apply ]; then "$@" </dev/null >/dev/null; fi
 }
 
 # --- Package sources -----------------------------------------------------------
@@ -26,8 +27,10 @@ if grep -q '^Components: main$' /etc/apt/sources.list.d/debian.sources; then
 fi
 
 # --- Files -------------------------------------------------------------------
+# %5C in a name stands for a backslash: systemd needs one for a mount point with a
+# dash in it, but Doco-CD refuses to clone a repo with one in a file name.
 while IFS= read -r f; do
-  dst=/$f
+  dst=/${f//%5C/\\}
   mode=644
   if [ -x "$STAGE/$f" ]; then mode=755; fi
   if [ -f "$dst" ] && cmp -s "$STAGE/$f" "$dst" && [ "$(stat -c %a "$dst")" = "$mode" ]; then
@@ -60,6 +63,32 @@ if installed linux-image-amd64; then
   fi
 fi
 
+# --- Tailscale Services --------------------------------------------------------
+# Serve each app in /etc/tailscale/services over HTTPS, and stop serving any that
+# was removed from it. Uses the CLI rather than `tailscale serve set-config`,
+# whose file can't put HTTPS in front of a plain HTTP app.
+if ! tailscale status >/dev/null 2>&1; then
+  echo "note: Tailscale isn't logged in, so its services weren't checked (see docker-01/README.md)"
+else
+  mapfile -t want < <(awk '!/^#/ && NF == 2 {print $1, $2}' "$STAGE/etc/tailscale/services" | sort)
+  mapfile -t have < <(tailscale serve status --json | python3 -c '
+import json, sys
+for svc, conf in ((json.load(sys.stdin) or {}).get("Services") or {}).items():
+    https = ((conf.get("TCP") or {}).get("443") or {}).get("HTTPS")
+    targets = [h.get("Proxy", "") for w in (conf.get("Web") or {}).values() for h in w["Handlers"].values()]
+    ok = https and len(targets) == 1 and targets[0].startswith("http://127.0.0.1:")
+    print(svc.removeprefix("svc:"), targets[0].rsplit(":", 1)[1] if ok else "other")' | sort)
+  for s in "${have[@]}"; do
+    [[ " ${want[*]%% *} " == *" ${s%% *} "* ]] ||
+      run "stop serving svc:${s%% *}" tailscale serve clear "svc:${s%% *}" </dev/null
+  done
+  for s in "${want[@]}"; do
+    [[ " ${have[*]/%/,} " == *" $s, "* ]] ||
+      run "serve svc:${s% *} from port ${s#* }" \
+        tailscale serve --service="svc:${s% *}" --https=443 "http://127.0.0.1:${s#* }" </dev/null
+  done
+fi
+
 # --- Disks and mounts ----------------------------------------------------------
 # The second disk (scsi1) is formatted only if it is completely blank.
 if [ ! -e /dev/disk/by-label/plex-media ]; then
@@ -77,9 +106,34 @@ fi
 for u in mnt-plex.mount 'mnt-plex\x2dmedia.mount'; do
   systemctl is-enabled -q "$u" 2>/dev/null || run "enable $u" systemctl enable "$u"
 done
-for d in /srv/appdata /srv/incomplete-downloads; do
-  [ -d "$d" ] || run "create $d" install -d -m 755 "$d"
+[ -d /srv/appdata ] || run "create /srv/appdata" install -d -m 755 /srv/appdata
+# Folders that aren't copied from homelab-01. Docker would create them as root,
+# and the apps run as 996:988.
+for d in /srv/incomplete-downloads /srv/appdata/plex-transcode /srv/appdata/qbit-manage; do
+  [ "$(stat -c %u:%g "$d" 2>/dev/null)" = 996:988 ] ||
+    run "create $d, owned by the apps" install -d -m 755 -o 996 -g 988 "$d"
 done
+
+# --- Doco-CD -------------------------------------------------------------------
+# Networks shared between stacks. media's range is fixed because Sonarr, Radarr
+# and Prowlarr trust its gateway as their HTTPS proxy (compose/arr).
+docker network inspect media >/dev/null 2>&1 ||
+  run "create the media network" docker network create --subnet 172.30.0.0/24 --gateway 172.30.0.1 media
+docker network inspect tunnel >/dev/null 2>&1 ||
+  run "create the tunnel network" docker network create tunnel
+# Started only if it isn't there: after that, Doco-CD updates itself from main,
+# and starting it from here could put an older version back.
+TOKEN=/opt/doco-cd/op_token
+if [ -e "$TOKEN" ] && [ "$(stat -c %a "$TOKEN")" != 600 ]; then
+  run "make $TOKEN readable by root only" chmod 600 "$TOKEN"
+fi
+if [ -z "$(docker ps -aq --filter label=com.docker.compose.project=doco-cd)" ]; then
+  if [ -s "$TOKEN" ]; then
+    run "start Doco-CD" docker compose -f /opt/doco-cd/compose.yaml up -d
+  else
+    echo "note: Doco-CD isn't running, because $TOKEN doesn't exist yet (see docker-01/README.md)"
+  fi
+fi
 
 if [ ${#changed[@]} -eq 0 ]; then
   echo "docker-01 matches the repo."

@@ -1,0 +1,46 @@
+name: docker-01 Validate
+
+on:
+  pull_request:
+    paths:
+      - ".doco-cd.yml"
+      - "compose/**"
+      - "docker-01/**"
+      - ".github/workflows/docker-01-validate.yaml"
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    name: Check Compose files and host scripts
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Validate the Compose files
+        run: |
+          for f in compose/*/compose.yaml docker-01/host/files/opt/doco-cd/compose.yaml; do
+            echo "$f"
+            docker compose -f "$f" --profile enabled config --no-interpolate --quiet
+          done
+
+      # Docker's published ports bypass any host firewall.
+      - name: Check that only Plex listens on the LAN
+        run: |
+          for f in compose/*/compose.yaml docker-01/host/files/opt/doco-cd/compose.yaml; do
+            docker compose -f "$f" --profile enabled config --no-interpolate --format json |
+              jq -r '.services | to_entries[] | .key as $s
+                | (select(.value.network_mode == "host") | "\($s) host network"),
+                  (.value.ports[]? | select(.host_ip != "127.0.0.1") | "\($s) \(.published)")'
+          done | tee exposed.txt
+          [ "$(cat exposed.txt)" = "plex 32400" ]
+
+      - name: Lint the host scripts
+        run: shellcheck docker-01/host/apply.sh && shellcheck -s bash docker-01/host/remote.sh
+
+      # One such name anywhere in the repo stops every deployment.
+      - name: Check for file names Doco-CD refuses
+        run: |
+          ! git ls-files -z | tr '\0' '\n' | grep -F '\'

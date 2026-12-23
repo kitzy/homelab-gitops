@@ -101,3 +101,10 @@ records:
     ttl: 300
     values:
       - "fleet-ph8fr.ondigitalocean.app"
+  # Overseerr on docker-01 (compose/arr), through its Cloudflare tunnel.
+  - name: "overseerr"
+    type: TUNNEL
+    ttl: 300
+    tunnel:
+      name: "docker-01"
+      service: "http://overseerr:5055"
