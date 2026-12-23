@@ -18,6 +18,9 @@ redirects:
   - from: ["overseer"]
     to: "https://overseerr.kitzy.net"
     keep_path: true
+  # Plex's web app. The server itself is reached through the router, not this name.
+  - from: ["plex"]
+    to: "https://app.plex.tv"
 
 records:
   - name: "kitzy.net"
@@ -62,6 +65,12 @@ records:
       - "kitzy.com"
     proxied: true
   - name: "overseer"
+    ttl: 1
+    type: CNAME
+    values:
+      - "kitzy.com"
+    proxied: true
+  - name: "plex"
     ttl: 1
     type: CNAME
     values:
