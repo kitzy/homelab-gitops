@@ -7,12 +7,6 @@ redirects:
 
 records:
 
-  - name: "*"
-    ttl: 300
-    type: CNAME
-    values:
-      - "home.kitzy.net"
-
   # Only here so that Cloudflare answers for the redirects above. The target is
   # never used, but has to exist.
   - name: "leftofthedial.fm"
