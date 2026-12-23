@@ -6,8 +6,9 @@ output "r2_s3_endpoint" {
 output "r2_buckets" {
   description = "R2 bucket names."
   value = {
-    fleet_installers = cloudflare_r2_bucket.fleet_installers.name
-    backups          = cloudflare_r2_bucket.backups.name
+    fleet_installers  = cloudflare_r2_bucket.fleet_installers.name
+    backups           = cloudflare_r2_bucket.backups.name
+    docker_02_backups = cloudflare_r2_bucket.docker_02_backups.name
   }
 }
 

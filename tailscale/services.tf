@@ -21,7 +21,8 @@ resource "tailscale_service" "docker_01" {
 
 resource "tailscale_service" "docker_02" {
   for_each = {
-    n8n = "n8n"
+    n8n       = "n8n"
+    paperless = "Paperless"
   }
 
   name    = "svc:${each.key}"

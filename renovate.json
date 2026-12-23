@@ -23,7 +23,7 @@
       "description": "Most of docker-01's images, each annotated with a `# renovate: datasource=... depName=...` comment on the line above. Looked up as GitHub releases, because minimumReleaseAge holds an update forever if it has no publish date: ghcr.io never gives one, and Docker Hub only gives them to anonymous clients for images with fewer than 1,000 tags.",
       "managerFilePatterns": ["/^compose/[^/]+/compose\\.ya?ml$/", "/^docker-0\\d/host/files/opt/doco-cd/compose\\.yaml$/"],
       "matchStrings": [
-        "#\\s*renovate:\\s*datasource=(?<datasource>\\S+)\\s+depName=(?<depName>\\S+)\\s*\\n\\s*image:\\s*[^\\s:]+:(?<currentValue>[^\\s@]+)"
+        "#\\s*renovate:\\s*datasource=(?<datasource>\\S+)\\s+depName=(?<depName>\\S+)\\s*\\n\\s*(?:image|source):\\s*[^\\s:]+:(?<currentValue>[^\\s@]+)"
       ]
     },
     {
@@ -58,6 +58,7 @@
     },
     {
       "description": "The backup worker's pg_dump must be at least the server's major version, and the managed cluster runs PostgreSQL 17. Raise both together.",
+      "matchFileNames": ["do/**"],
       "matchPackageNames": ["postgres"],
       "allowedVersions": "<18"
     },
@@ -85,14 +86,21 @@
       "dependencyDashboardApproval": true
     },
     {
+      "description": "Paperless's PostgreSQL: the server and the backup's pg_dump move together. No waiting period, because Docker Hub gives no dates for an image with this many tags, and the update would be held forever.",
+      "matchFileNames": ["compose/**"],
+      "matchPackageNames": ["postgres"],
+      "groupName": "Paperless PostgreSQL",
+      "minimumReleaseAge": null
+    },
+    {
       "description": "docker-01's images that the custom manager above handles.",
       "matchManagers": ["docker-compose"],
-      "matchPackageNames": ["ghcr.io/**", "linuxserver/**", "seerr/seerr", "cloudflare/cloudflared", "crossseed/cross-seed", "n8nio/**"],
+      "matchPackageNames": ["ghcr.io/**", "linuxserver/**", "seerr/seerr", "cloudflare/cloudflared", "crossseed/cross-seed", "n8nio/**", "gotenberg/gotenberg"],
       "enabled": false
     },
     {
       "description": "These release as v1.2.3 on GitHub, but tag the image 1.2.3.",
-      "matchPackageNames": ["kimdre/doco-cd", "cross-seed/cross-seed"],
+      "matchPackageNames": ["kimdre/doco-cd", "cross-seed/cross-seed", "paperless-ngx/paperless-ngx", "gotenberg/gotenberg", "restic/restic"],
       "extractVersion": "^v?(?<version>.+)$"
     },
     {

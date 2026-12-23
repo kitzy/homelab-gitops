@@ -77,12 +77,19 @@ fi
 
 # --- App data ------------------------------------------------------------------
 [ -d /srv/appdata ] || run "create /srv/appdata" install -d -m 755 /srv/appdata
-# app_dir NAME UID: a folder whose app can't create it with the right owner.
+# app_dir PATH UID: a folder whose app can't create it with the right owner.
 app_dir() {
   [ "$(stat -c %u:%g "/srv/appdata/$1" 2>/dev/null)" = "$2:$2" ] ||
     run "create /srv/appdata/$1 for UID $2" install -d -o "$2" -g "$2" -m 700 "/srv/appdata/$1"
 }
 app_dir n8n 1000
+app_dir paperless 1000
+app_dir paperless/data 1000
+app_dir paperless/media 1000
+app_dir paperless/consume 1000
+app_dir paperless/db 999
+app_dir paperless/broker 999
+app_dir paperless-backup 1000
 
 # --- Docker network --------------------------------------------------------------
 # Shared by cloudflared (compose/edge) and the apps it serves.
