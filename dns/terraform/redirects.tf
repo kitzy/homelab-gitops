@@ -36,7 +36,7 @@ resource "cloudflare_ruleset" "redirects" {
   for_each = local.redirect_zones
 
   zone_id     = cloudflare_zone.this[each.key].id
-  name        = "Redirects"
+  name        = "default" # what Cloudflare calls it. A new name replaces the ruleset.
   description = "Managed by dns/ in homelab-gitops"
   kind        = "zone"
   phase       = "http_request_dynamic_redirect"
