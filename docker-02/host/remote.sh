@@ -84,6 +84,11 @@ app_dir() {
 }
 app_dir n8n 1000
 
+# --- Docker network --------------------------------------------------------------
+# Shared by cloudflared (compose/edge) and the apps it serves.
+docker network inspect tunnel >/dev/null 2>&1 ||
+  run "create the tunnel network" docker network create tunnel
+
 # --- Doco-CD -------------------------------------------------------------------
 # Started only if it isn't there: after that, Doco-CD updates itself from main,
 # and starting it from here could put an older version back.

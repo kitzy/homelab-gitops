@@ -4,8 +4,12 @@
 # `n8n-runner` runs the code written in Code nodes, so that code can't read
 # n8n's files, encryption key or environment.
 #
-# Publishes on 127.0.0.1 only, for Tailscale Serve (docker-02/host). So services
-# on the internet can't call its webhooks.
+# It has two addresses:
+#   https://n8n.<tailnet>.ts.net  The editor. Tailscale only: the port is on
+#                                 127.0.0.1, for Tailscale Serve (docker-02/host).
+#   https://hooks.kitzy.net       Webhooks and forms only, open to the internet
+#                                 through the Cloudflare tunnel (compose/edge). The
+#                                 allowed paths are in dns/dns_zones/kitzy.net.yml.
 
 services:
   n8n:
@@ -19,10 +23,10 @@ services:
       # Encrypts the stored logins. Without it a restored database can't be read.
       N8N_ENCRYPTION_KEY: ${N8N_ENCRYPTION_KEY:?N8N_ENCRYPTION_KEY is required}
       # https://n8n.<tailnet>.ts.net. From 1Password because this repo is public.
-      # Used in links, and as the address OAuth logins return to.
+      # The editor's address, and where OAuth logins return to.
       N8N_EDITOR_BASE_URL: ${N8N_URL:?N8N_URL is required}
-      N8N_WEBHOOK_URL: ${N8N_URL}
-      N8N_PROXY_HOPS: "1" # Tailscale Serve
+      N8N_WEBHOOK_URL: https://hooks.kitzy.net
+      N8N_PROXY_HOPS: "1" # Tailscale Serve, or cloudflared
       N8N_RUNNERS_MODE: external
       N8N_RUNNERS_AUTH_TOKEN: ${N8N_RUNNERS_AUTH_TOKEN:?N8N_RUNNERS_AUTH_TOKEN is required}
       # Port 5679, for the runner. Not published.
@@ -35,7 +39,7 @@ services:
     volumes:
       # Owned by UID 1000. Created by docker-02/host/remote.sh.
       - /srv/appdata/n8n:/home/node/.n8n
-    networks: [default, runner]
+    networks: [default, runner, tunnel]
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
     restart: unless-stopped
@@ -82,3 +86,6 @@ networks:
   # No way out to the internet or the LAN. Code nodes make web requests through n8n.
   runner:
     internal: true
+  # Shared with cloudflared. Created by docker-02/host/remote.sh.
+  tunnel:
+    external: true

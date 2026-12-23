@@ -19,10 +19,11 @@ App data lives in `/srv/appdata/<app>`, on the VM's only disk, and is backed up 
 
 | Stack | Apps | Reached at |
 |-------|------|------------|
-| [`n8n`](../compose/n8n/) | n8n, and a separate container that runs the code in its workflows | `https://n8n.<tailnet>.ts.net` |
+| [`n8n`](../compose/n8n/) | n8n, and a separate container that runs the code in its workflows | `https://n8n.<tailnet>.ts.net`, and `https://hooks.kitzy.net` for webhooks and forms |
+| [`edge`](../compose/edge/) | cloudflared | Nothing: it only connects out |
 | [`doco-cd`](host/files/opt/doco-cd/) | Doco-CD | Nothing |
 
-n8n is on the tailnet only, so services on the internet can't call its webhooks. Workflows can still fetch from them on a schedule.
+n8n's editor is on the tailnet only. `hooks.kitzy.net` is open to the internet, but the tunnel passes only paths under `/webhook/`, `/form/` and their `-test` and `-waiting` versions, and answers 404 to the rest. Anyone who knows a webhook's address can call it, so set **Authentication** on each Webhook node, or check the sender's signature.
 
 ## Secrets
 
@@ -32,7 +33,8 @@ All in the `docker-02` vault:
 |------|-------|---------|
 | `n8n` | `encryption_key` | n8n, to encrypt the logins it stores. **Never change it**, or n8n can't read them |
 | | `runners_auth_token` | n8n and its runner |
-| | `url` | n8n's address. Not a secret, but this repo is public and it holds the tailnet's name |
+| | `url` | The editor's address. Not a secret, but this repo is public and it holds the tailnet's name |
+| `Cloudflare Tunnel docker-02` | `token` | cloudflared. Cloudflare's dashboard shows it under Networking → Tunnels |
 | `Doco-CD docker-02` | `token` | The service account's own token, kept here for rebuilding. Copied to the VM by hand |
 
 ## First install, or rebuilding

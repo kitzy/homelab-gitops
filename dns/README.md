@@ -111,7 +111,10 @@ Cloudflare Tunnels allow you to securely expose internal services (like Docker h
 
 The API token in `op://GitHub/Cloudflare/api_token` needs **Account → Cloudflare Tunnel → Edit**, as well as **Zone → Zone → Edit** and **Zone → DNS → Edit**.
 
-`docker-01` is the one tunnel in use. It carries `seerr.kitzy.net` to Seerr, and its token is `op://Homelab/Cloudflare Tunnel docker-01/token`.
+| Tunnel | Carries | Token |
+|--------|---------|-------|
+| `docker-01` | `seerr.kitzy.net` to Seerr | `op://Homelab/Cloudflare Tunnel docker-01/token` |
+| `docker-02` | `hooks.kitzy.net` to n8n, webhook and form paths only | `op://docker-02/Cloudflare Tunnel docker-02/token` |
 
 ### Tunnel Definitions
 
@@ -147,6 +150,15 @@ records:
     tunnel:
       name: "example-tunnel"  # References tunnel from cloudflare_tunnels.yml
       service: "http://myapp.default.svc.cluster.local:8080"
+```
+
+To let in only part of an app, add `path`, a regular expression. Start it with `^`, or it matches anywhere in the path. Every other path gets a 404:
+
+```yaml
+    tunnel:
+      name: "example-tunnel"
+      service: "http://myapp:8080"
+      path: "^/webhook/"
 ```
 
 ### Zone-Specific Tunnel Overrides (Optional)

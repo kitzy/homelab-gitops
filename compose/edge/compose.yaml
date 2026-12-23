@@ -1,10 +1,10 @@
-# Cloudflare Tunnel connector: how seerr.kitzy.net reaches Seerr. It is
-# an outbound connection, so no port is open for it.
+# Cloudflare Tunnel connector. It is an outbound connection, so no port is open
+# for it. Each Docker host runs its own copy, with its own tunnel:
+#   docker-01: seerr.kitzy.net, to Seerr
+#   docker-02: hooks.kitzy.net, to n8n's webhooks and forms
 #
 # Hostname -> service routing is not set here. The dns/ OpenTofu generates it
 # from the TUNNEL records in dns/dns_zones/.
-#
-# Off until `profiles: [enabled]` in .doco-cd.yml.
 
 services:
   cloudflared:
@@ -30,7 +30,7 @@ services:
       start_period: 30s
 
 networks:
-  # Created by docker-01/host/remote.sh. Only cloudflared and Seerr join it,
-  # so the tunnel can't reach any other app.
+  # Created by each host's remote.sh. Only cloudflared and the apps it serves
+  # join it, so the tunnel can't reach any other app.
   tunnel:
     external: true

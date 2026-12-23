@@ -19,6 +19,13 @@ external_secrets:
   N8N_URL: op://docker-02/n8n/url
 
 ---
+name: edge
+working_dir: compose/edge
+profiles: [enabled]
+external_secrets:
+  TUNNEL_TOKEN: op://docker-02/Cloudflare Tunnel docker-02/token
+
+---
 # Doco-CD updates itself. It starts a second copy, waits for it to be healthy,
 # and only then steps aside; a version that never gets healthy is discarded.
 name: doco-cd

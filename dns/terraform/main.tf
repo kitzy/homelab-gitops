@@ -198,6 +198,7 @@ locals {
         tunnel_id  = local.tunnel_id_map["${zname}:${r.tunnel.name}"]
         ca_pool    = local.tunnel_ca_pool_map["${zname}:${r.tunnel.name}"]
         service    = r.tunnel.service
+        path       = try(r.tunnel.path, null)
       } if upper(r.type) == "TUNNEL"
     ]
   ])
@@ -214,6 +215,7 @@ locals {
         {
           hostname = t.hostname
           service  = t.service
+          path     = t.path
           ca_pool  = t.ca_pool
         } if t.config_key == key
       ]
@@ -390,6 +392,7 @@ resource "cloudflare_zero_trust_tunnel_cloudflared_config" "this" {
         for rule in each.value.ingress_rules : {
           hostname       = rule.hostname
           service        = rule.service
+          path           = rule.path
           origin_request = rule.ca_pool != null ? { ca_pool = rule.ca_pool } : null
         }
       ],
