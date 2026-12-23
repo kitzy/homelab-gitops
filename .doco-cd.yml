@@ -27,6 +27,11 @@ environment:
   RENDER_GID: "991"
 
 ---
+name: tautulli
+working_dir: compose/tautulli
+profiles: [enabled]
+
+---
 name: arr
 working_dir: compose/arr
 profiles: [enabled]

@@ -11,6 +11,7 @@ resource "tailscale_service" "docker_01" {
     radarr      = "Radarr"
     prowlarr    = "Prowlarr"
     bazarr      = "Bazarr"
+    tautulli    = "Tautulli"
   }
 
   name    = "svc:${each.key}"
