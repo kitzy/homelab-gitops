@@ -43,6 +43,6 @@ services:
       start_interval: 5s
 
 networks:
-  # Created by docker-01/host/remote.sh. Lets Seerr reach http://plex:32400.
+  # Created by docker-01/host/remote.sh. Lets Overseerr reach http://plex:32400.
   media:
     external: true
