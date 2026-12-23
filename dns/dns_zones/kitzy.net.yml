@@ -70,6 +70,13 @@ records:
       - "keybase-site-verification=t-u9Qz4iU7oOd4DMKH0FHW69b_Xo-oCXh7dTaPxmmb0"
       - "google-site-verification=RCPsMhka0hUhhhjWGMPboyjoMoFiNMMlyntpCQsjlvg"
       - "1password-site-verification=UFL2MKVZ6JABTLXTDKHM7ARGEQ"
+      - "v=spf1 include:_spf.google.com ~all"
+  # Only reports a problem for now. Change to p=reject once Seerr's mail passes.
+  - name: "_dmarc"
+    ttl: 300
+    type: TXT
+    values:
+      - "v=DMARC1; p=none; adkim=r; aspf=r"
   # DigitalOcean App Platform app (do/terraform). DNS-only: a proxied
   # record breaks App Platform's certificate renewal.
   - name: "fleet"
