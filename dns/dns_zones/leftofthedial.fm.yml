@@ -1,6 +1,10 @@
 zone_name: "leftofthedial.fm"
 providers:
   - cloudflare
+redirects:
+  - from: ["leftofthedial.fm"]
+    to: "https://www.youtube.com/leftofthedialfm"
+
 records:
 
   - name: "*"
@@ -9,11 +13,14 @@ records:
     values:
       - "home.kitzy.net"
 
+  # Only here so that Cloudflare answers for the redirects above. The target is
+  # never used, but has to exist.
   - name: "leftofthedial.fm"
-    ttl: 300
+    ttl: 1
     type: CNAME
     values:
-      - "home.kitzy.net"
+      - "kitzy.com"
+    proxied: true
 
   - name: "podcast"
     type: "A"

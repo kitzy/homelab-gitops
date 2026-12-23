@@ -268,6 +268,25 @@ records:
 - **Cleanup script** properly handles tunnel-generated CNAME records
 - **TTL is informational** - tunnel CNAMEs are always proxied (TTL=1)
 
+## Redirects
+
+A zone file can send names somewhere else. Cloudflare does it with a redirect rule, so no server is needed ([`terraform/redirects.tf`](terraform/redirects.tf)):
+
+```yaml
+redirects:
+  - from: ["example.net", "www"]       # the zone name for the bare domain, "*" for every other name
+    to: "https://example.com"
+  - from: ["old"]
+    to: "https://new.example.net"
+    keep_path: true                    # old/page goes to new/page. Without it, everything goes to `to`
+```
+
+- Each name needs a **proxied** record, or browsers never reach Cloudflare. If nothing is behind the name, use a `CNAME` to `kitzy.com`.
+- `"*"` skips names that have an A, AAAA, CNAME or TUNNEL record of their own, and the bare domain.
+- They are permanent (301), so browsers remember them.
+- Rules added by hand in the dashboard are removed on the next apply.
+- The API token needs **Zone → Single Redirect → Edit**.
+
 ## Nameserver Delegation
 
 ### Delegating to Different Nameservers

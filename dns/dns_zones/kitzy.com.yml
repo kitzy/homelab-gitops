@@ -1,6 +1,14 @@
 zone_name: "kitzy.com"
 providers:
   - cloudflare
+redirects:
+  - from: ["www"]
+    to: "https://kitzy.com"
+    keep_path: true
+  # Not www or the bare domain: they have records of their own.
+  - from: ["*"]
+    to: "https://kitzy.com"
+
 records:
   - name: "kitzy.com"
     ttl: 1
@@ -26,11 +34,13 @@ records:
     values:
       - "kitzy.github.io"
     proxied: true
+  # Only here so that Cloudflare answers for the redirects above. The target is
+  # never used, but has to exist.
   - name: "*"
     ttl: 1
     type: CNAME
     values:
-      - "home.kitzy.net"
+      - "kitzy.com"
     proxied: true
   - name: "kitzy.com"
     type: "MX"
