@@ -111,7 +111,7 @@ Cloudflare Tunnels allow you to securely expose internal services (like Docker h
 
 The API token in `op://GitHub/Cloudflare/api_token` needs **Account → Cloudflare Tunnel → Edit**, as well as **Zone → Zone → Edit** and **Zone → DNS → Edit**.
 
-`docker-01` is the one tunnel in use. It carries `overseerr.kitzy.net` to Overseerr, and its token is `op://Homelab/Cloudflare Tunnel docker-01/token`.
+`docker-01` is the one tunnel in use. It carries `seerr.kitzy.net` to Seerr, and its token is `op://Homelab/Cloudflare Tunnel docker-01/token`.
 
 ### Tunnel Definitions
 

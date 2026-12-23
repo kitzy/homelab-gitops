@@ -45,13 +45,13 @@ App files are owned by UID 996 and GID 988, which match the media on the NAS.
 | [`plex`](../compose/plex/) | Plex | TCP 32400, the only port open on the LAN |
 | [`tautulli`](../compose/tautulli/) | Tautulli | `127.0.0.1`, for Tailscale Serve |
 | [`arr`](../compose/arr/) | Sonarr, Radarr, Prowlarr, Bazarr | `127.0.0.1`, for Tailscale Serve |
-| | Overseerr | The Cloudflare tunnel |
+| | Seerr | The Cloudflare tunnel |
 | | Unpackerr, FlareSolverr, qbit-manage, decluttarr | Other apps only |
 | [`torrent`](../compose/torrent/) | qBittorrent inside gluetun's VPN, cross-seed | qBittorrent: `127.0.0.1`, for Tailscale Serve |
 | [`edge`](../compose/edge/) | cloudflared | Nothing: it only connects out |
 | [`doco-cd`](host/files/opt/doco-cd/) | Doco-CD | Nothing |
 
-Two networks join the stacks. On `media`, apps reach each other by name, such as `http://sonarr:8989`. qBittorrent is `http://gluetun:8080`, because it has no network but the VPN's. `tunnel` holds only cloudflared and Overseerr.
+Two networks join the stacks. On `media`, apps reach each other by name, such as `http://sonarr:8989`. qBittorrent is `http://gluetun:8080`, because it has no network but the VPN's. `tunnel` holds only cloudflared and Seerr.
 
 ### Turning a stack on or off
 

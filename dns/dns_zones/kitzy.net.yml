@@ -5,9 +5,9 @@ providers:
 redirects:
   - from: ["kitzy.net", "www"]
     to: "https://kitzy.com"
-  # The old name. Links into it keep working.
-  - from: ["overseer"]
-    to: "https://overseerr.kitzy.net"
+  # Seerr's old names. Links into them keep working.
+  - from: ["overseer", "overseerr"]
+    to: "https://seerr.kitzy.net"
     keep_path: true
   # Plex's web app. The server itself is reached through the router, not this name.
   - from: ["plex"]
@@ -51,6 +51,12 @@ records:
     values:
       - "kitzy.com"
     proxied: true
+  - name: "overseerr"
+    ttl: 1
+    type: CNAME
+    values:
+      - "kitzy.com"
+    proxied: true
   - name: "plex"
     ttl: 1
     type: CNAME
@@ -71,10 +77,10 @@ records:
     ttl: 300
     values:
       - "fleet-ph8fr.ondigitalocean.app"
-  # Overseerr on docker-01 (compose/arr), through its Cloudflare tunnel.
-  - name: "overseerr"
+  # Seerr on docker-01 (compose/arr), through its Cloudflare tunnel.
+  - name: "seerr"
     type: TUNNEL
     ttl: 300
     tunnel:
       name: "docker-01"
-      service: "http://overseerr:5055"
+      service: "http://seerr:5055"
