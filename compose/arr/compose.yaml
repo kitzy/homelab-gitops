@@ -1,10 +1,10 @@
-# Sonarr, Radarr and friends, and Overseerr for requests.
+# Sonarr, Radarr and friends, and Seerr for requests.
 #
 # The apps' saved settings point at each other by container name, such as
 # http://sonarr:8989 and http://gluetun:8080, over the shared `media` network.
 #
 # Sonarr, Radarr, Prowlarr and Bazarr publish on 127.0.0.1 only, for Tailscale
-# Serve. Overseerr is reached through the Cloudflare tunnel (compose/edge).
+# Serve. Seerr is reached through the Cloudflare tunnel (compose/edge).
 #
 # Secrets (from 1Password through .doco-cd.yml): SONARR_API_KEY, RADARR_API_KEY,
 # QBITTORRENT_USERNAME, QBITTORRENT_PASSWORD
@@ -116,11 +116,12 @@ services:
       start_period: 5m
       start_interval: 5s
 
+  # Overseerr until it was renamed: its data folder still has the old name.
   # Runs as 1000:1000, which owns its files.
-  overseerr:
+  seerr:
     # renovate: datasource=github-releases depName=seerr-team/seerr
     image: seerr/seerr:v3.5.2
-    container_name: overseerr
+    container_name: seerr
     profiles: [enabled]
     init: true
     environment:

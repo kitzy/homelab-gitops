@@ -364,6 +364,13 @@ moved {
   to   = cloudflare_dns_record.tunnel
 }
 
+# overseerr.kitzy.net went from the tunnel to a redirect. Changing its record in
+# place avoids creating the new one while the old one still holds the name.
+moved {
+  from = cloudflare_dns_record.tunnel["kitzy.net_overseerr.kitzy.net"]
+  to   = cloudflare_dns_record.this["kitzy.net_overseerr_CNAME_0"]
+}
+
 # Cloudflare Tunnel Configuration Resources
 # Note: This manages the tunnel routing configuration (hostname -> service mapping)
 # The tunnel itself is created in tunnels.tf, unless cloudflare_tunnels.yml gives its ID

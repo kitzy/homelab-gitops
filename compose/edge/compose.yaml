@@ -1,4 +1,4 @@
-# Cloudflare Tunnel connector: how overseerr.kitzy.net reaches Overseerr. It is
+# Cloudflare Tunnel connector: how seerr.kitzy.net reaches Seerr. It is
 # an outbound connection, so no port is open for it.
 #
 # Hostname -> service routing is not set here. The dns/ OpenTofu generates it
@@ -30,7 +30,7 @@ services:
       start_period: 30s
 
 networks:
-  # Created by docker-01/host/remote.sh. Only cloudflared and Overseerr join it,
+  # Created by docker-01/host/remote.sh. Only cloudflared and Seerr join it,
   # so the tunnel can't reach any other app.
   tunnel:
     external: true
