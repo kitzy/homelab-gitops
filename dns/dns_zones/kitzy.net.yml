@@ -26,11 +26,6 @@ records:
     mx_records:
       - priority: 1
         value: "smtp.google.com"
-  - name: "gateway"
-    ttl: 300
-    type: A
-    values:
-      - "100.34.107.82"
   - name: "status"
     ttl: 300
     type: CNAME
@@ -62,26 +57,6 @@ records:
     values:
       - "kitzy.com"
     proxied: true
-  - name: "nas"
-    ttl: 300
-    type: A
-    values:
-      - "100.34.107.83"
-  - name: "cctv"
-    ttl: 300
-    type: CNAME
-    values:
-      - "nas.kitzy.net"
-  - name: "files"
-    ttl: 300
-    type: CNAME
-    values:
-      - "nas.kitzy.net"
-  - name: "drive"
-    ttl: 300
-    type: CNAME
-    values:
-      - "nas.kitzy.net"
   - name: "kitzy.net"
     ttl: 300
     type: TXT
