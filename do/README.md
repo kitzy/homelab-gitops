@@ -74,8 +74,9 @@ Secrets come from the 1Password `GitHub` vault:
 | --- | --- |
 | `kitzy-fleet-installers` | Fleet software installers, icons, bootstrap packages, org logos |
 | `kitzy-homelab-backups` | restic repository for the nightly database dumps |
+| `kitzy-docker-02-backups` | restic repository for docker-02's Paperless ([`docker-02/`](../docker-02/README.md#off-site-backup)) |
 
-Both have `prevent_destroy`. Each bucket's object read/write token is created
+All have `prevent_destroy`. Each bucket's object read/write token is created
 outside Terraform, because creating tokens needs a permission that could mint
 a token with any access. Those tokens live in 1Password.
 

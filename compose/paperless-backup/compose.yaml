@@ -1,0 +1,113 @@
+# Paperless's off-site backup: every night at 01:00, a database dump and all the
+# documents, encrypted by restic, to the R2 bucket kitzy-docker-02-backups. It
+# also makes a first backup as soon as it can.
+#
+# Healthchecks.io emails if a backup fails or doesn't happen. How to restore is in
+# docker-02/README.md.
+#
+#   docker logs paperless-backup
+#   docker exec paperless-backup sh /backup.sh now    # back up now
+#   docker exec paperless-backup restic snapshots
+
+services:
+  paperless-backup:
+    # For pg_dump, which must not be older than the server in compose/paperless.
+    image: postgres:18.7-alpine
+    container_name: paperless-backup
+    profiles: [enabled]
+    user: "1000:1000"
+    entrypoint: ["sh", "/backup.sh"]
+    init: true
+    environment:
+      TZ: America/New_York
+      PATH: /opt/restic/usr/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+      PGHOST: paperless-db
+      PGUSER: paperless
+      PGDATABASE: paperless
+      PGPASSWORD: ${PAPERLESS_DBPASS:?PAPERLESS_DBPASS is required}
+      RESTIC_REPOSITORY: ${RESTIC_REPOSITORY:?RESTIC_REPOSITORY is required}
+      # Without it the backups can't be read.
+      RESTIC_PASSWORD: ${RESTIC_PASSWORD:?RESTIC_PASSWORD is required}
+      RESTIC_CACHE_DIR: /work/cache
+      AWS_ACCESS_KEY_ID: ${AWS_ACCESS_KEY_ID:?AWS_ACCESS_KEY_ID is required}
+      AWS_SECRET_ACCESS_KEY: ${AWS_SECRET_ACCESS_KEY:?AWS_SECRET_ACCESS_KEY is required}
+      AWS_DEFAULT_REGION: auto
+      HC_URL: ${HC_URL:?HC_URL is required}
+    configs:
+      - source: backup
+        target: /backup.sh
+    volumes:
+      # The restic program, straight from its own image.
+      - type: image
+        # renovate: datasource=github-releases depName=restic/restic
+        source: restic/restic:0.20.0
+        target: /opt/restic
+      - /srv/appdata/paperless/media:/paperless/media:ro
+      - /srv/appdata/paperless/data:/paperless/data:ro
+      # The dump, and restic's cache. Created by docker-02/host/remote.sh.
+      - /srv/appdata/paperless-backup:/work
+    networks: [default, backend]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    restart: unless-stopped
+    mem_limit: 1g
+
+networks:
+  # To reach the database. Made by compose/paperless.
+  backend:
+    name: paperless_backend
+    external: true
+
+# Compose reads $ as a variable, so the script's own are written $$.
+configs:
+  backup:
+    content: |
+      set -u
+      log() { echo "$$(date '+%F %T') $$*"; }
+      ping() { wget -q -T 10 -O /dev/null "$$HC_URL$$1" || log "couldn't reach Healthchecks"; }
+
+      open_repo() {
+        restic cat config >/dev/null 2>&1
+        case $$? in
+          0) return 0 ;;
+          # Only when it doesn't exist, so a network error never starts a new one.
+          10) log "creating the repository"; restic init ;;
+          *) restic cat config >/dev/null ;;
+        esac
+      }
+
+      backup() {
+        # The database first: a document added meanwhile is then only an extra file.
+        pg_dump --format=custom --compress=0 --file=/work/paperless.dump || return 1
+        pg_restore --list /work/paperless.dump | grep -q "TABLE DATA public documents_document " ||
+          { log "the dump has no documents table"; return 1; }
+        open_repo || return 1
+        restic unlock || return 1 # clears only locks left by a run that died
+        restic backup --host docker-02 --tag paperless \
+          --exclude /paperless/data/log \
+          /work/paperless.dump /paperless/media /paperless/data || return 1
+        restic forget --host docker-02 --tag paperless --group-by host,tags \
+          --keep-daily 7 --keep-weekly 4 --keep-monthly 12 --prune || return 1
+        # On Sundays, check the repository too.
+        [ "$$(date +%u)" != 7 ] || restic check || return 1
+      }
+
+      run() {
+        log "starting"
+        ping /start
+        if backup; then log "done"; ping ""; else log "FAILED"; ping /fail; return 1; fi
+      }
+
+      if [ "$${1:-}" = now ]; then run; exit; fi
+
+      # A repository with no snapshot yet gets one now.
+      restic snapshots --host docker-02 --json 2>/dev/null | grep -q '"id"' || run
+      # Once a day, in the hour after 01:00.
+      last=
+      while :; do
+        if [ "$$(date +%H)" = 01 ] && [ "$$last" != "$$(date +%F)" ]; then
+          last=$$(date +%F)
+          run
+        fi
+        sleep 60
+      done

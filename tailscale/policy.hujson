@@ -62,7 +62,7 @@
 		// docker-02's apps, the same way.
 		{
 			"src": ["autogroup:member"],
-			"dst": ["svc:n8n"],
+			"dst": ["svc:n8n", "svc:paperless"],
 			"ip":  ["tcp:443"],
 		},
 		// Out-of-band KVM (glkvm): SSH + its web console.
@@ -162,6 +162,7 @@
 			"svc:bazarr":      ["tag:docker"],
 			"svc:tautulli":    ["tag:docker"],
 			"svc:n8n":         ["tag:docker-02"],
+			"svc:paperless":   ["tag:docker-02"],
 		},
 	},
 
@@ -211,11 +212,11 @@
 		// Neither CI tag reaches the Docker hosts' apps.
 		{
 			"src":  "tag:ci",
-			"deny": ["svc:qbittorrent:443", "svc:sonarr:443", "svc:radarr:443", "svc:prowlarr:443", "svc:bazarr:443", "svc:tautulli:443", "svc:n8n:443"],
+			"deny": ["svc:qbittorrent:443", "svc:sonarr:443", "svc:radarr:443", "svc:prowlarr:443", "svc:bazarr:443", "svc:tautulli:443", "svc:n8n:443", "svc:paperless:443"],
 		},
 		{
 			"src":  "tag:ci-proxmox",
-			"deny": ["svc:qbittorrent:443", "svc:sonarr:443", "svc:radarr:443", "svc:prowlarr:443", "svc:bazarr:443", "svc:tautulli:443", "svc:n8n:443"],
+			"deny": ["svc:qbittorrent:443", "svc:sonarr:443", "svc:radarr:443", "svc:prowlarr:443", "svc:bazarr:443", "svc:tautulli:443", "svc:n8n:443", "svc:paperless:443"],
 		},
 	],
 }

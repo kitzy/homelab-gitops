@@ -1,0 +1,149 @@
+# Paperless-ngx: scanned and digital documents, made searchable. Runs on
+# docker-02 (.doco-cd.docker-02.yml).
+#
+# Publishes on 127.0.0.1 only, for Tailscale Serve (docker-02/host). The nightly
+# off-site copy is a stack of its own, compose/paperless-backup.
+
+services:
+  paperless:
+    # renovate: datasource=github-releases depName=paperless-ngx/paperless-ngx
+    image: ghcr.io/paperless-ngx/paperless-ngx:3.6.3
+    container_name: paperless
+    profiles: [enabled]
+    user: "1000:1000"
+    environment:
+      PAPERLESS_TIME_ZONE: America/New_York
+      # https://paperless.<tailnet>.ts.net. From 1Password because this repo is public.
+      PAPERLESS_URL: ${PAPERLESS_URL:?PAPERLESS_URL is required}
+      PAPERLESS_SECRET_KEY: ${PAPERLESS_SECRET_KEY:?PAPERLESS_SECRET_KEY is required}
+      # Tailscale Serve is the one proxy in front, and always uses https.
+      PAPERLESS_PROXY_SSL_HEADER: '["HTTP_X_FORWARDED_PROTO", "https"]'
+      PAPERLESS_ALLAUTH_TRUSTED_PROXY_COUNT: "1"
+      PAPERLESS_COOKIE_SECURE: "true"
+      PAPERLESS_DBENGINE: postgresql
+      PAPERLESS_DBHOST: paperless-db
+      PAPERLESS_DBPASS: ${PAPERLESS_DBPASS:?PAPERLESS_DBPASS is required}
+      PAPERLESS_REDIS: redis://paperless-broker:6379
+      # Office documents and emails.
+      PAPERLESS_TIKA_ENABLED: "true"
+      PAPERLESS_TIKA_ENDPOINT: http://tika:9998
+      PAPERLESS_TIKA_GOTENBERG_ENDPOINT: http://gotenberg:3000
+      # Readable file names on disk and in backups. Changing it renames every file.
+      PAPERLESS_FILENAME_FORMAT: "{{ created_year }}/{{ correspondent }}/{{ title }}"
+      # Two documents at once, two pages of each: 4 of the VM's 6 cores.
+      PAPERLESS_TASK_WORKERS: "2"
+      PAPERLESS_THREADS_PER_WORKER: "2"
+    ports:
+      - "127.0.0.1:8000:8000"
+    volumes:
+      # Created by docker-02/host/remote.sh, owned by UID 1000.
+      - /srv/appdata/paperless/data:/usr/src/paperless/data
+      - /srv/appdata/paperless/media:/usr/src/paperless/media
+      # A file put here is imported, then deleted.
+      - /srv/appdata/paperless/consume:/usr/src/paperless/consume
+    depends_on:
+      paperless-db:
+        condition: service_healthy
+      paperless-broker:
+        condition: service_healthy
+    networks: [default, backend, processing]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    restart: unless-stopped
+    mem_limit: 4g
+    healthcheck:
+      test: ["CMD", "curl", "-fs", "-S", "-L", "--max-time", "5", "-o", "/dev/null", "http://localhost:8000/accounts/login/"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      # An update may have to migrate the database first.
+      start_period: 10m
+      start_interval: 5s
+
+  paperless-db:
+    image: postgres:18.7
+    container_name: paperless-db
+    profiles: [enabled]
+    user: "999:999"
+    environment:
+      TZ: America/New_York
+      POSTGRES_USER: paperless
+      POSTGRES_DB: paperless
+      # Only used when the database is first created.
+      POSTGRES_PASSWORD: ${PAPERLESS_DBPASS}
+    volumes:
+      # PostgreSQL makes a folder in here for each major version.
+      - /srv/appdata/paperless/db:/var/lib/postgresql
+    networks: [backend]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    restart: unless-stopped
+    stop_grace_period: 1m
+    shm_size: 128m
+    mem_limit: 1g
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U paperless -d paperless"]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+      start_period: 1m
+      start_interval: 2s
+
+  # The queue of documents waiting to be processed.
+  paperless-broker:
+    image: valkey/valkey:9.2.2
+    container_name: paperless-broker
+    profiles: [enabled]
+    user: "999:999"
+    volumes:
+      - /srv/appdata/paperless/broker:/data
+    networks: [backend]
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    restart: unless-stopped
+    mem_limit: 256m
+    healthcheck:
+      test: ["CMD-SHELL", "valkey-cli ping | grep -q PONG"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+      start_interval: 2s
+
+  # Turns office documents and emails into PDFs. Paperless 3.6 is tested with
+  # Gotenberg 8, so don't approve version 9 before Paperless moves to it.
+  gotenberg:
+    # renovate: datasource=github-releases depName=gotenberg/gotenberg
+    image: gotenberg/gotenberg:8.40.0
+    container_name: gotenberg
+    profiles: [enabled]
+    # No JavaScript and no outside content, such as tracking pixels in emails.
+    command:
+      - gotenberg
+      - --chromium-disable-javascript=true
+      - --chromium-allow-list=^file:///tmp/.*
+    networks: [processing]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    restart: unless-stopped
+    mem_limit: 1g
+
+  # Reads the text out of office documents.
+  tika:
+    image: apache/tika:3.3.1.0
+    container_name: tika
+    profiles: [enabled]
+    networks: [processing]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    restart: unless-stopped
+    mem_limit: 1g
+
+networks:
+  # Neither has a way out to the internet or the LAN.
+  backend:
+    name: paperless_backend # compose/paperless-backup joins it
+    internal: true
+  processing:
+    internal: true

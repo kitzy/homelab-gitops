@@ -19,6 +19,29 @@ external_secrets:
   N8N_URL: op://docker-02/n8n/url
 
 ---
+name: paperless
+working_dir: compose/paperless
+profiles: [enabled]
+# An update can spend minutes migrating its database.
+timeout: 15m
+external_secrets:
+  PAPERLESS_URL: op://docker-02/Paperless/url
+  PAPERLESS_SECRET_KEY: op://docker-02/Paperless/secret_key
+  PAPERLESS_DBPASS: op://docker-02/Paperless/db_password
+
+---
+name: paperless-backup
+working_dir: compose/paperless-backup
+profiles: [enabled]
+external_secrets:
+  PAPERLESS_DBPASS: op://docker-02/Paperless/db_password
+  RESTIC_REPOSITORY: op://docker-02/Backups docker-02/repository
+  RESTIC_PASSWORD: op://docker-02/Backups docker-02/restic_password
+  AWS_ACCESS_KEY_ID: op://docker-02/Backups docker-02/access_key_id
+  AWS_SECRET_ACCESS_KEY: op://docker-02/Backups docker-02/secret_access_key
+  HC_URL: op://docker-02/Backups docker-02/healthchecks_url
+
+---
 name: edge
 working_dir: compose/edge
 profiles: [enabled]

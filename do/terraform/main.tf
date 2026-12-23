@@ -29,3 +29,16 @@ resource "cloudflare_r2_bucket" "backups" {
     prevent_destroy = true
   }
 }
+
+# Off-site restic repository for docker-02 (compose/paperless-backup). Its own
+# bucket, so docker-02's key can't touch the one above.
+resource "cloudflare_r2_bucket" "docker_02_backups" {
+  account_id    = var.cloudflare_account_id
+  name          = "kitzy-docker-02-backups"
+  location      = "enam"
+  storage_class = "Standard"
+
+  lifecycle {
+    prevent_destroy = true
+  }
+}

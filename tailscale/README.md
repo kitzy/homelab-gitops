@@ -142,6 +142,7 @@ A Tailscale Service has its own name and address in the tailnet, separate from t
 | Bazarr | `https://bazarr.<tailnet>.ts.net` |
 | Tautulli | `https://tautulli.<tailnet>.ts.net` |
 | n8n (on docker-02) | `https://n8n.<tailnet>.ts.net` |
+| Paperless (on docker-02) | `https://paperless.<tailnet>.ts.net` |
 
 Three files describe each one:
 
