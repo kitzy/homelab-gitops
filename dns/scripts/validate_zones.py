@@ -178,6 +178,13 @@ def validate_zone_file(file_path, global_tunnels):
                     elif not tunnel['service'].startswith(('http://', 'https://', 'tcp://', 'udp://', 'ssh://', 'rdp://', 'unix://', 'unix+tls://')):
                         errors.append(f"Record at index {i} ({record_name}, {record_type}): 'tunnel.service' must start with a valid protocol (http://, https://, tcp://, udp://, ssh://, rdp://, unix://, unix+tls://)")
                 
+                    # A mistyped or unanchored path would let in the whole app
+                    unknown = set(tunnel) - {'name', 'service', 'path'}
+                    if unknown:
+                        errors.append(f"Record at index {i} ({record_name}, {record_type}): Unknown 'tunnel' field(s): {', '.join(sorted(map(str, unknown)))}")
+                    if 'path' in tunnel and not str(tunnel['path']).startswith('^/'):
+                        errors.append(f"Record at index {i} ({record_name}, {record_type}): 'tunnel.path' must start with '^/', or it matches anywhere in the path")
+                
                 # TUNNEL records shouldn't have values or proxied fields
                 if 'values' in record:
                     warnings.append(f"Record at index {i} ({record_name}, {record_type}): 'values' field is ignored for TUNNEL records")

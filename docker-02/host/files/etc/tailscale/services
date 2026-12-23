@@ -1,3 +1,4 @@
 # Tailscale Services that docker-02 hosts: https://<name>.<tailnet>.ts.net, then
 # the app's port on 127.0.0.1. Applied by docker-02/host/remote.sh. Each one also
 # has to be defined in tailscale/services.tf and tailscale/policy.hujson.
+n8n 5678

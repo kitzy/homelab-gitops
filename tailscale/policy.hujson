@@ -10,7 +10,7 @@
 // Device -> tag mapping (apply with `tailscale up --advertise-tags=...`; see
 // tailscale/README.md):
 //   tag:server  -> pve1, nova
-//   tag:docker  -> docker-01 (the only host allowed to serve the svc: apps)
+//   tag:docker  -> docker-01 (the only host allowed to serve its svc: apps)
 //   tag:docker-02 -> docker-02. Its own tag, so docker-01 can't take over its
 //                  services' names, or the other way round
 //   tag:mgmt    -> glkvm   (out-of-band KVM)
@@ -46,7 +46,7 @@
 			"dst": ["tag:docker"],
 			"ip":  ["tcp:22"],
 		},
-		// docker-02: SSH only, for now.
+		// docker-02: SSH only. Its apps are the services below.
 		{
 			"src": ["autogroup:member"],
 			"dst": ["tag:docker-02"],
@@ -57,6 +57,12 @@
 		{
 			"src": ["autogroup:member"],
 			"dst": ["svc:qbittorrent", "svc:sonarr", "svc:radarr", "svc:prowlarr", "svc:bazarr", "svc:tautulli"],
+			"ip":  ["tcp:443"],
+		},
+		// docker-02's apps, the same way.
+		{
+			"src": ["autogroup:member"],
+			"dst": ["svc:n8n"],
 			"ip":  ["tcp:443"],
 		},
 		// Out-of-band KVM (glkvm): SSH + its web console.
@@ -147,7 +153,7 @@
 			"10.62.1.0/24":   ["tag:router"],
 		},
 		"exitNode": ["tag:router"],
-		// Only docker-01 may host these, and it needs no approval by hand.
+		// Only the host named may serve these, and it needs no approval by hand.
 		"services": {
 			"svc:qbittorrent": ["tag:docker"],
 			"svc:sonarr":      ["tag:docker"],
@@ -155,6 +161,7 @@
 			"svc:prowlarr":    ["tag:docker"],
 			"svc:bazarr":      ["tag:docker"],
 			"svc:tautulli":    ["tag:docker"],
+			"svc:n8n":         ["tag:docker-02"],
 		},
 	},
 
@@ -201,14 +208,14 @@
 			"accept": ["pve1:8006"],
 			"deny":   ["pve1:22", "nova:22", "nova:8006", "tag:homeassistant:22", "tag:mgmt:443", "tag:router:22", "tag:docker:22", "tag:docker-02:22"],
 		},
-		// Neither CI tag reaches docker-01's apps.
+		// Neither CI tag reaches the Docker hosts' apps.
 		{
 			"src":  "tag:ci",
-			"deny": ["svc:qbittorrent:443", "svc:sonarr:443", "svc:radarr:443", "svc:prowlarr:443", "svc:bazarr:443", "svc:tautulli:443"],
+			"deny": ["svc:qbittorrent:443", "svc:sonarr:443", "svc:radarr:443", "svc:prowlarr:443", "svc:bazarr:443", "svc:tautulli:443", "svc:n8n:443"],
 		},
 		{
 			"src":  "tag:ci-proxmox",
-			"deny": ["svc:qbittorrent:443", "svc:sonarr:443", "svc:radarr:443", "svc:prowlarr:443", "svc:bazarr:443", "svc:tautulli:443"],
+			"deny": ["svc:qbittorrent:443", "svc:sonarr:443", "svc:radarr:443", "svc:prowlarr:443", "svc:bazarr:443", "svc:tautulli:443", "svc:n8n:443"],
 		},
 	],
 }

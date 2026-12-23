@@ -77,6 +77,17 @@ fi
 
 # --- App data ------------------------------------------------------------------
 [ -d /srv/appdata ] || run "create /srv/appdata" install -d -m 755 /srv/appdata
+# app_dir NAME UID: a folder whose app can't create it with the right owner.
+app_dir() {
+  [ "$(stat -c %u:%g "/srv/appdata/$1" 2>/dev/null)" = "$2:$2" ] ||
+    run "create /srv/appdata/$1 for UID $2" install -d -o "$2" -g "$2" -m 700 "/srv/appdata/$1"
+}
+app_dir n8n 1000
+
+# --- Docker network --------------------------------------------------------------
+# Shared by cloudflared (compose/edge) and the apps it serves.
+docker network inspect tunnel >/dev/null 2>&1 ||
+  run "create the tunnel network" docker network create tunnel
 
 # --- Doco-CD -------------------------------------------------------------------
 # Started only if it isn't there: after that, Doco-CD updates itself from main,

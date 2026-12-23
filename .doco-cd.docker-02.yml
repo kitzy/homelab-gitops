@@ -9,6 +9,23 @@
 #   docker-02 vault. It can't read the Homelab vault, and docker-01 can't read
 #   this one.
 
+name: n8n
+working_dir: compose/n8n
+profiles: [enabled]
+timeout: 10m
+external_secrets:
+  N8N_ENCRYPTION_KEY: op://docker-02/n8n/encryption_key
+  N8N_RUNNERS_AUTH_TOKEN: op://docker-02/n8n/runners_auth_token
+  N8N_URL: op://docker-02/n8n/url
+
+---
+name: edge
+working_dir: compose/edge
+profiles: [enabled]
+external_secrets:
+  TUNNEL_TOKEN: op://docker-02/Cloudflare Tunnel docker-02/token
+
+---
 # Doco-CD updates itself. It starts a second copy, waits for it to be healthy,
 # and only then steps aside; a version that never gets healthy is discarded.
 name: doco-cd

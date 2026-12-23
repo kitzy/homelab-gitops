@@ -1,6 +1,6 @@
 # docker-02
 
-A second Docker VM on [pve1](../proxmox/), for apps that hold private data or control other machines: n8n, Paperless and Fleet. None of them is set up yet. The VM itself is defined in [`proxmox/terraform/docker-02.tf`](../proxmox/terraform/docker-02.tf).
+A second Docker VM on [pve1](../proxmox/), for apps that hold private data or control other machines: n8n, and later Paperless and Fleet. The VM itself is defined in [`proxmox/terraform/docker-02.tf`](../proxmox/terraform/docker-02.tf).
 
 It works like [docker-01](../docker-01/README.md), which explains Doco-CD, updates and adding an app. These are the differences:
 
@@ -14,6 +14,28 @@ It works like [docker-01](../docker-01/README.md), which explains Doco-CD, updat
 The two are kept apart because docker-01 runs torrents and has apps open to the internet. A break-in there shouldn't reach docker-02's secrets or take over its apps' names. So don't put docker-02's secrets in the `Homelab` vault, and publish ports on `127.0.0.1` only.
 
 App data lives in `/srv/appdata/<app>`, on the VM's only disk, and is backed up nightly with the VM. Databases should also get their own dumps.
+
+## Apps
+
+| Stack | Apps | Reached at |
+|-------|------|------------|
+| [`n8n`](../compose/n8n/) | n8n, and a separate container that runs the code in its workflows | `https://n8n.<tailnet>.ts.net`, and `https://hooks.kitzy.net` for webhooks and forms |
+| [`edge`](../compose/edge/) | cloudflared | Nothing: it only connects out |
+| [`doco-cd`](host/files/opt/doco-cd/) | Doco-CD | Nothing |
+
+n8n's editor is on the tailnet only. `hooks.kitzy.net` is open to the internet, but the tunnel passes only paths under `/webhook/`, `/form/` and their `-test` and `-waiting` versions, and answers 404 to the rest. Anyone who knows a webhook's address can call it, so set **Authentication** on each Webhook node, or check the sender's signature.
+
+## Secrets
+
+All in the `docker-02` vault:
+
+| Item | Field | Used by |
+|------|-------|---------|
+| `n8n` | `encryption_key` | n8n, to encrypt the logins it stores. **Never change it**, or n8n can't read them |
+| | `runners_auth_token` | n8n and its runner |
+| | `url` | The editor's address. Not a secret, but this repo is public and it holds the tailnet's name |
+| `Cloudflare Tunnel docker-02` | `token` | cloudflared. Cloudflare's dashboard shows it under Networking → Tunnels |
+| `Doco-CD docker-02` | `token` | The service account's own token, kept here for rebuilding. Copied to the VM by hand |
 
 ## First install, or rebuilding
 

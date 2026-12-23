@@ -1,0 +1,91 @@
+# n8n: workflow automation. Runs on docker-02 (.doco-cd.docker-02.yml).
+#
+# Two containers. `n8n` is the app, its database (SQLite) and its stored logins.
+# `n8n-runner` runs the code written in Code nodes, so that code can't read
+# n8n's files, encryption key or environment.
+#
+# It has two addresses:
+#   https://n8n.<tailnet>.ts.net  The editor. Tailscale only: the port is on
+#                                 127.0.0.1, for Tailscale Serve (docker-02/host).
+#   https://hooks.kitzy.net       Webhooks and forms only, open to the internet
+#                                 through the Cloudflare tunnel (compose/edge). The
+#                                 allowed paths are in dns/dns_zones/kitzy.net.yml.
+
+services:
+  n8n:
+    # renovate: datasource=github-releases depName=n8n-io/n8n
+    image: n8nio/n8n:3.7.5
+    container_name: n8n
+    profiles: [enabled]
+    environment:
+      TZ: America/New_York
+      GENERIC_TIMEZONE: America/New_York
+      # Encrypts the stored logins. Without it a restored database can't be read.
+      N8N_ENCRYPTION_KEY: ${N8N_ENCRYPTION_KEY:?N8N_ENCRYPTION_KEY is required}
+      # https://n8n.<tailnet>.ts.net. From 1Password because this repo is public.
+      # The editor's address, and where OAuth logins return to.
+      N8N_EDITOR_BASE_URL: ${N8N_URL:?N8N_URL is required}
+      N8N_WEBHOOK_URL: https://hooks.kitzy.net
+      N8N_PROXY_HOPS: "1" # Tailscale Serve, or cloudflared
+      N8N_RUNNERS_MODE: external
+      N8N_RUNNERS_AUTH_TOKEN: ${N8N_RUNNERS_AUTH_TOKEN:?N8N_RUNNERS_AUTH_TOKEN is required}
+      # Port 5679, for the runner. Not published.
+      N8N_RUNNERS_BROKER_LISTEN_ADDRESS: 0.0.0.0
+      N8N_ENFORCE_SETTINGS_FILE_PERMISSIONS: "true"
+      # No usage statistics to n8n. This also turns off Ask AI in the Code node.
+      N8N_DIAGNOSTICS_ENABLED: "false"
+    ports:
+      - "127.0.0.1:5678:5678"
+    volumes:
+      # Owned by UID 1000. Created by docker-02/host/remote.sh.
+      - /srv/appdata/n8n:/home/node/.n8n
+    networks: [default, runner, tunnel]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    restart: unless-stopped
+    mem_limit: 2g
+    healthcheck:
+      # Answers 200 once the database is connected and migrated.
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:5678/healthz/readiness"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 5m
+      start_interval: 5s
+
+  # Must be the same version as n8n.
+  n8n-runner:
+    # renovate: datasource=github-releases depName=n8n-io/n8n
+    image: n8nio/runners:3.7.5
+    container_name: n8n-runner
+    profiles: [enabled]
+    depends_on:
+      n8n:
+        condition: service_healthy
+    environment:
+      TZ: America/New_York
+      GENERIC_TIMEZONE: America/New_York
+      N8N_RUNNERS_AUTH_TOKEN: ${N8N_RUNNERS_AUTH_TOKEN}
+      N8N_RUNNERS_TASK_BROKER_URI: http://n8n:5679
+    networks: [runner]
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    restart: unless-stopped
+    mem_limit: 1g
+    healthcheck:
+      # The launcher, which starts a runner only when there is code to run.
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:5680/healthz"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
+
+networks:
+  # No way out to the internet or the LAN. Code nodes make web requests through n8n.
+  runner:
+    internal: true
+  # Shared with cloudflared. Created by docker-02/host/remote.sh.
+  tunnel:
+    external: true

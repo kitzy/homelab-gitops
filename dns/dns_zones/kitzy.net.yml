@@ -98,3 +98,12 @@ records:
     tunnel:
       name: "docker-01"
       service: "http://seerr:5055"
+  # n8n's webhooks and forms on docker-02 (compose/n8n), for services on the
+  # internet. Every other path gets a 404: the editor is on Tailscale only.
+  - name: "hooks"
+    type: TUNNEL
+    ttl: 300
+    tunnel:
+      name: "docker-02"
+      service: "http://n8n:5678"
+      path: "^/(webhook|form)(-test|-waiting)?/"

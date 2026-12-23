@@ -13,3 +13,5 @@
 tunnels:
   docker-01:
     description: "cloudflared on docker-01 (compose/edge)"
+  docker-02:
+    description: "cloudflared on docker-02 (compose/edge)"
