@@ -120,6 +120,7 @@ tofu plan
 |-----|-------|---------|
 | `tag:server` | `autogroup:admin` | pve1, nova |
 | `tag:docker` | `autogroup:admin` | docker-01. The only tag that may host the `svc:` apps |
+| `tag:docker-02` | `autogroup:admin` | docker-02. Separate from `tag:docker`, so neither host can take over the other's service names |
 | `tag:mgmt` | `autogroup:admin` | glkvm (out-of-band KVM) |
 | `tag:router` | `autogroup:admin` | Subnet routers and exit nodes |
 | `tag:homeassistant` | `autogroup:admin` | Home Assistant (HAOS): 443 via Tailscale Serve, 22 for the SSH add-on |

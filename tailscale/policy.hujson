@@ -11,6 +11,8 @@
 // tailscale/README.md):
 //   tag:server  -> pve1, nova
 //   tag:docker  -> docker-01 (the only host allowed to serve the svc: apps)
+//   tag:docker-02 -> docker-02. Its own tag, so docker-01 can't take over its
+//                  services' names, or the other way round
 //   tag:mgmt    -> glkvm   (out-of-band KVM)
 //   tag:router  -> somerset-pi, woolston-gateway, middlesex-pi, piscataway-pi
 //                  (subnet routers + exit nodes)
@@ -42,6 +44,12 @@
 		{
 			"src": ["autogroup:member"],
 			"dst": ["tag:docker"],
+			"ip":  ["tcp:22"],
+		},
+		// docker-02: SSH only, for now.
+		{
+			"src": ["autogroup:member"],
+			"dst": ["tag:docker-02"],
 			"ip":  ["tcp:22"],
 		},
 		// docker-01's media apps, each a Tailscale Service with its own name:
@@ -163,7 +171,7 @@
 		{
 			"action": "check",
 			"src":    ["autogroup:member"],
-			"dst":    ["tag:server", "tag:docker", "tag:mgmt", "tag:router"],
+			"dst":    ["tag:server", "tag:docker", "tag:docker-02", "tag:mgmt", "tag:router"],
 			"users":  ["autogroup:nonroot", "root"],
 		},
 	],
@@ -171,6 +179,7 @@
 	"tagOwners": {
 		"tag:server":       ["autogroup:admin"],
 		"tag:docker":       ["autogroup:admin"],
+		"tag:docker-02":    ["autogroup:admin"],
 		"tag:mgmt":         ["autogroup:admin"],
 		"tag:router":       ["autogroup:admin"],
 		"tag:homeassistant": ["autogroup:admin"],
@@ -184,13 +193,13 @@
 		{
 			"src":    "tag:ci",
 			"accept": ["tag:homeassistant:22"],
-			"deny":   ["tag:homeassistant:443", "tag:server:22", "tag:mgmt:443", "tag:router:22", "pve1:8006", "tag:docker:22"],
+			"deny":   ["tag:homeassistant:443", "tag:server:22", "tag:mgmt:443", "tag:router:22", "pve1:8006", "tag:docker:22", "tag:docker-02:22"],
 		},
 		// Proxmox CI reaches only pve1's API: no SSH, and no other server.
 		{
 			"src":    "tag:ci-proxmox",
 			"accept": ["pve1:8006"],
-			"deny":   ["pve1:22", "nova:22", "nova:8006", "tag:homeassistant:22", "tag:mgmt:443", "tag:router:22", "tag:docker:22"],
+			"deny":   ["pve1:22", "nova:22", "nova:8006", "tag:homeassistant:22", "tag:mgmt:443", "tag:router:22", "tag:docker:22", "tag:docker-02:22"],
 		},
 		// Neither CI tag reaches docker-01's apps.
 		{

@@ -14,6 +14,7 @@ This repository is the single source of truth for the homelab. Each top-level di
 | [`dns/`](dns/) | Public DNS (Route53 + Cloudflare zones) via Terraform on HCP | Active |
 | [`proxmox/`](proxmox/) | pve1, the Proxmox host: its VMs via OpenTofu, and its host settings via a script | Active |
 | [`docker-01/`](docker-01/) | The Docker VM on pve1: its host setup, and how its apps are run | Active |
+| [`docker-02/`](docker-02/) | A second Docker VM, for apps that hold private data or control other machines | In progress |
 | [`compose/`](compose/) | docker-01's apps (Plex, Sonarr, qBittorrent and others), deployed by Doco-CD from [`.doco-cd.yml`](.doco-cd.yml) | Active |
 | [`homeassistant/`](homeassistant/) | Home Assistant's YAML config (HAOS on a Raspberry Pi), checked in CI and deployed over the tailnet | Active |
 
@@ -43,6 +44,7 @@ Image versions in `do/terraform/app.tf` and `do/backup/Dockerfile` are pinned. R
 - **DNS zones:** [`dns/README.md`](dns/README.md)
 - **The Proxmox host, its VMs, and rebuilding it:** [`proxmox/README.md`](proxmox/README.md)
 - **docker-01's apps, updates, secrets, and rebuilding:** [`docker-01/README.md`](docker-01/README.md)
+- **docker-02, and what it keeps separate:** [`docker-02/README.md`](docker-02/README.md)
 - **Home Assistant config and how to sync it with the Pi:** [`homeassistant/README.md`](homeassistant/README.md)
 
 ## Related documentation
