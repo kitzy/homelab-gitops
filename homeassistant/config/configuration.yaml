@@ -13,6 +13,8 @@ default_config:
 # X-Forwarded-For, which isn't the kiosk's. The kiosk needs a DHCP reservation
 # for its address.
 homeassistant:
+  # Related YAML grouped by feature, one file each (packages/).
+  packages: !include_dir_named packages
   auth_providers:
     - type: trusted_networks
       trusted_networks: !secret kiosk_trusted_networks
@@ -32,6 +34,13 @@ lovelace:
       filename: dashboards/wall.yaml
       title: Wall
       icon: mdi:monitor-dashboard
+      show_in_sidebar: true
+      require_admin: false
+    dashboard-maintenance:
+      mode: yaml
+      filename: dashboards/maintenance.yaml
+      title: Maintenance
+      icon: mdi:tools
       show_in_sidebar: true
       require_admin: false
 

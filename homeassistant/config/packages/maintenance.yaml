@@ -1,0 +1,305 @@
+---
+# House maintenance: what's due, when it was last done, and a weekly reminder.
+#
+# The task list and schedules live here. The date each task was last done
+# lives on the Pi, in input_text.maintenance_<id> (in HAOS backups, not git).
+# Mark tasks done on the Maintenance dashboard (dashboards/maintenance.yaml).
+#
+# To add a task: add it to `tasks` below, add its input_text, and add a tile to
+# the dashboard, all with the same id. No restart needed.
+#
+# Two kinds of schedule:
+#   every: N         due N days after it was last done. Listed as due a week
+#                    ahead, or 30 days ahead for intervals over 100 days, to
+#                    leave time to book someone.
+#   start: "MM-DD"   due each year from that date, and overdue 30 days later.
+#     open: N        optional: stop asking N days after the start and wait for
+#                    next year, for jobs that only make sense in season.
+#                    Without it, the task stays overdue until it's done.
+#                    Doing it up to 30 days early counts.
+#
+# sensor.maintenance
+#   state              how many tasks are due or overdue
+#   tasks (attribute)  every task as {id, name, last, due, status}, soonest
+#                      first. status is overdue, due, unrecorded or ok.
+#                      "unrecorded" means there's no last-done date to count
+#                      from, so it can't tell; enter one, or do the task.
+
+template:
+  - triggers:
+      # Every minute, to pick up dates typed in by hand. The state is only
+      # written to history when something changes.
+      - trigger: time_pattern
+        minutes: "*"
+      - trigger: homeassistant
+        event: start
+      - trigger: event
+        event_type:
+          - event_template_reloaded
+          - maintenance_updated
+    actions:
+      - variables:
+          tasks:
+            # Monthly
+            - {id: softener_salt, name: "Softener salt", every: 30}
+            - {id: alarm_test, name: "Test smoke and CO alarms", every: 30}
+            - {id: furnace_filter_check, name: "Check furnace filter", every: 30}
+            # Every 3 months
+            - {id: furnace_filter, name: "Replace furnace filter", every: 91}
+            - {id: gfci_test, name: "Test GFCI outlets", every: 91}
+            - {id: kitchen_filters, name: "Clean range hood and dishwasher filters", every: 91}
+            # Spring
+            - {id: ac_service, name: "AC service", start: "04-01", open: 120}
+            - {id: gutters_spring, name: "Clean gutters (spring)", start: "04-01", open: 90}
+            - {id: drain_field_spring, name: "Walk the septic drain field (spring)", start: "04-01", open: 90}
+            - {id: roof_solar_check, name: "Check roof and solar panels", start: "04-01", open: 120}
+            - {id: faucets_on, name: "Turn on outdoor faucets", start: "04-15", open: 60}
+            - {id: well_test, name: "Lab test the well water", start: "05-01"}
+            - {id: well_check, name: "Check well cap and pressure tank", start: "05-01"}
+            # Summer
+            - {id: brine_tank, name: "Clean softener brine tank", start: "06-01"}
+            - {id: water_heater_flush, name: "Flush water heater", start: "06-01"}
+            - {id: dryer_vent, name: "Clean dryer vent duct", start: "06-01"}
+            # Fall
+            - {id: furnace_service, name: "Furnace service", start: "09-01", open: 180}
+            - {id: faucets_off, name: "Shut off and drain outdoor faucets", start: "10-20", open: 100}
+            - {id: drain_field_fall, name: "Walk the septic drain field (fall)", start: "10-20", open: 75}
+            - {id: gutters_fall, name: "Clean gutters (fall)", start: "11-25", open: 45}
+            # Every few years
+            - {id: septic_service, name: "Septic inspection and pumping", every: 1095}
+            - {id: anode_rod, name: "Check water heater anode rod", every: 1095}
+            - {id: well_test_full, name: "Wider well test (arsenic and PFAS)", every: 1825}
+          results: >-
+            {% set today = now().date() %}
+            {% set out = namespace(list=[]) %}
+            {% for t in tasks %}
+              {% set raw = states('input_text.maintenance_' ~ t.id) %}
+              {% set parsed = as_datetime(raw, none) if raw | length == 10 else none %}
+              {% set last = parsed.date() if parsed else none %}
+              {% if t.every is defined %}
+                {% if last %}
+                  {% set due = last + timedelta(days=t.every) %}
+                  {% set lead = 30 if t.every > 100 else 7 %}
+                  {% set status = 'overdue' if today > due
+                                  else ('due' if today >= due - timedelta(days=lead) else 'ok') %}
+                {% else %}
+                  {% set due = none %}
+                  {% set status = 'unrecorded' %}
+                {% endif %}
+              {% else %}
+                {% set this_year = as_datetime(today.year ~ '-' ~ t.start).date() %}
+                {% set year = today.year if today >= this_year else today.year - 1 %}
+                {% set start = as_datetime(year ~ '-' ~ t.start).date() %}
+                {% set next = as_datetime((year + 1) ~ '-' ~ t.start).date() %}
+                {% set done = last and last >= start - timedelta(days=30) %}
+                {% set closed = t.open is defined and today > start + timedelta(days=t.open) %}
+                {% if done and last >= next - timedelta(days=30) %}
+                  {% set due = as_datetime((year + 2) ~ '-' ~ t.start).date() %}
+                  {% set status = 'ok' %}
+                {% elif done or closed %}
+                  {% set due = next %}
+                  {% set status = 'ok' %}
+                {% elif not last and t.open is not defined %}
+                  {% set due = none %}
+                  {% set status = 'unrecorded' %}
+                {% else %}
+                  {% set due = start %}
+                  {% set status = 'overdue' if today > start + timedelta(days=30) else 'due' %}
+                {% endif %}
+              {% endif %}
+              {% set out.list = out.list + [{
+                'id': t.id,
+                'name': t.name,
+                'last': last | string if last else '',
+                'due': due | string if due else '',
+                'status': status
+              }] %}
+            {% endfor %}
+            {{ out.list | sort(attribute='due') }}
+    sensor:
+      - name: Maintenance
+        unique_id: maintenance
+        icon: mdi:tools
+        unit_of_measurement: tasks
+        state: >-
+          {{ results | selectattr('status', 'in', ['overdue', 'due']) | list | count }}
+        attributes:
+          tasks: >-
+            {{ results }}
+
+script:
+  maintenance_done:
+    alias: Mark maintenance task done
+    description: Records today as the date a maintenance task was last done.
+    icon: mdi:check
+    mode: queued
+    fields:
+      task:
+        name: Task
+        description: The task's id in packages/maintenance.yaml, like softener_salt.
+        required: true
+        selector:
+          text:
+    sequence:
+      - action: input_text.set_value
+        target:
+          entity_id: "input_text.maintenance_{{ task }}"
+        data:
+          value: "{{ now().date() | string }}"
+      - event: maintenance_updated
+
+automation:
+  - id: maintenance_weekly_summary
+    alias: Maintenance weekly summary
+    description: >-
+      Saturday morning list of maintenance tasks that are overdue, due, or have
+      no last-done date. Sends nothing when there are none.
+    mode: single
+    triggers:
+      - trigger: time
+        at: "09:00:00"
+    conditions:
+      - condition: time
+        weekday: sat
+      - condition: template
+        value_template: >-
+          {{ (state_attr('sensor.maintenance', 'tasks') or [])
+             | rejectattr('status', 'eq', 'ok') | list | count > 0 }}
+    actions:
+      - action: notify.deimos
+        data:
+          title: House maintenance
+          message: >-
+            {% set tasks = state_attr('sensor.maintenance', 'tasks') %}
+            {% set ns = namespace(lines=[]) %}
+            {% for status, label in [('overdue', 'Overdue'), ('due', 'Due'), ('unrecorded', 'Never recorded')] %}
+              {% set names = tasks | selectattr('status', 'eq', status) | map(attribute='name') | list %}
+              {% if names %}
+                {% set ns.lines = ns.lines + [label ~ ': ' ~ names | join(', ')] %}
+              {% endif %}
+            {% endfor %}
+            {{ ns.lines | join('\n') }}
+          data:
+            tag: maintenance
+            url: /dashboard-maintenance/tasks
+            clickAction: /dashboard-maintenance/tasks
+
+# The date each task was last done, as YYYY-MM-DD, or empty. These are
+# input_text, not input_datetime, because a new input_datetime starts at
+# today's date, which would make every new task look just done.
+input_text:
+  maintenance_softener_salt:
+    name: "Softener salt"
+    icon: mdi:shaker
+    max: 10
+    pattern: &date '(\d{4}-\d{2}-\d{2})?'
+  maintenance_alarm_test:
+    name: "Test smoke and CO alarms"
+    icon: mdi:smoke-detector
+    max: 10
+    pattern: *date
+  maintenance_furnace_filter_check:
+    name: "Check furnace filter"
+    icon: mdi:air-filter
+    max: 10
+    pattern: *date
+  maintenance_furnace_filter:
+    name: "Replace furnace filter"
+    icon: mdi:air-filter
+    max: 10
+    pattern: *date
+  maintenance_gfci_test:
+    name: "Test GFCI outlets"
+    icon: mdi:power-socket-us
+    max: 10
+    pattern: *date
+  maintenance_kitchen_filters:
+    name: "Clean range hood and dishwasher filters"
+    icon: mdi:dishwasher
+    max: 10
+    pattern: *date
+  maintenance_ac_service:
+    name: "AC service"
+    icon: mdi:air-conditioner
+    max: 10
+    pattern: *date
+  maintenance_gutters_spring:
+    name: "Clean gutters (spring)"
+    icon: mdi:home-roof
+    max: 10
+    pattern: *date
+  maintenance_drain_field_spring:
+    name: "Walk the septic drain field (spring)"
+    icon: mdi:grass
+    max: 10
+    pattern: *date
+  maintenance_roof_solar_check:
+    name: "Check roof and solar panels"
+    icon: mdi:solar-panel
+    max: 10
+    pattern: *date
+  maintenance_faucets_on:
+    name: "Turn on outdoor faucets"
+    icon: mdi:water-pump
+    max: 10
+    pattern: *date
+  maintenance_well_test:
+    name: "Lab test the well water"
+    icon: mdi:test-tube
+    max: 10
+    pattern: *date
+  maintenance_well_check:
+    name: "Check well cap and pressure tank"
+    icon: mdi:gauge
+    max: 10
+    pattern: *date
+  maintenance_brine_tank:
+    name: "Clean softener brine tank"
+    icon: mdi:water-opacity
+    max: 10
+    pattern: *date
+  maintenance_water_heater_flush:
+    name: "Flush water heater"
+    icon: mdi:water-boiler
+    max: 10
+    pattern: *date
+  maintenance_dryer_vent:
+    name: "Clean dryer vent duct"
+    icon: mdi:tumble-dryer
+    max: 10
+    pattern: *date
+  maintenance_furnace_service:
+    name: "Furnace service"
+    icon: mdi:fire
+    max: 10
+    pattern: *date
+  maintenance_faucets_off:
+    name: "Shut off and drain outdoor faucets"
+    icon: mdi:water-pump-off
+    max: 10
+    pattern: *date
+  maintenance_drain_field_fall:
+    name: "Walk the septic drain field (fall)"
+    icon: mdi:grass
+    max: 10
+    pattern: *date
+  maintenance_gutters_fall:
+    name: "Clean gutters (fall)"
+    icon: mdi:home-roof
+    max: 10
+    pattern: *date
+  maintenance_septic_service:
+    name: "Septic inspection and pumping"
+    icon: mdi:toilet
+    max: 10
+    pattern: *date
+  maintenance_anode_rod:
+    name: "Check water heater anode rod"
+    icon: mdi:water-boiler-alert
+    max: 10
+    pattern: *date
+  maintenance_well_test_full:
+    name: "Wider well test (arsenic and PFAS)"
+    icon: mdi:test-tube
+    max: 10
+    pattern: *date

@@ -2,8 +2,8 @@
 # Wall dashboard for the vertical 27-inch display. The kiosk renders it at
 # 1080 x 1920 CSS px with no way to scroll, so everything has to fit on one
 # screen. A single panel view, top to bottom: clock, banners (bin nights and
-# pickup mornings, house cleaning), the next 5 days, weather (now and the next
-# 12 hours, then 7 days), solar, energy tiles, the last 24 hours.
+# pickup mornings, house cleaning, maintenance), the next 5 days, weather (now
+# and the next 12 hours, then 7 days), solar, energy tiles, the last 24 hours.
 #
 # Registered in configuration.yaml (lovelace: dashboards: dashboard-wall).
 # YAML-mode dashboards can't be edited in the UI: change this file in a PR.
@@ -87,6 +87,25 @@ views:
                 {% set w = state_attr('sensor.house_cleaning', 'when') %}
                 <ha-alert alert-type="success">
                 <h2>🧹 House cleaning {{ t | lower }}{{ ' at ' ~ w if w and w != 'All day' }}</h2>
+                </ha-alert>
+
+          # --- Maintenance: the first few due or overdue tasks ---------------
+          # sensor.maintenance comes from packages/maintenance.yaml. Kept to
+          # one short banner, because this screen can't scroll.
+          - type: conditional
+            conditions:
+              - condition: numeric_state
+                entity: sensor.maintenance
+                above: 0
+            card:
+              type: markdown
+              text_only: true
+              theme: wall-chips
+              content: |-
+                {% set due = (state_attr('sensor.maintenance', 'tasks') or [])
+                   | selectattr('status', 'in', ['overdue', 'due']) | map(attribute='name') | list %}
+                <ha-alert alert-type="info">
+                🔧 {{ due[:3] | join(' · ') }}{{ ' · +' ~ (due | count - 3) ~ ' more' if due | count > 3 }}
                 </ha-alert>
 
           # --- The next 5 days ------------------------------------------------

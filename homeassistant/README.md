@@ -8,7 +8,7 @@ Pi, reachable on the tailnet as `homeassistant` (`tag:homeassistant`, see
 
 | Path | What it is |
 |------|------------|
-| [`config/`](config/) | Mirrors `/config` on the Pi: `configuration.yaml`, `automations.yaml`, `scripts.yaml`, `scenes.yaml`, `blueprints/` |
+| [`config/`](config/) | Mirrors `/config` on the Pi: `configuration.yaml`, `automations.yaml`, `scripts.yaml`, `scenes.yaml`, `blueprints/`, `dashboards/`, `themes/`, `packages/` |
 | [`ci/secrets.yaml`](ci/secrets.yaml) | Placeholder secrets for the CI config check |
 | [`ci/deploy.sh`](ci/deploy.sh) | Copies `config/` to the Pi over SSH, checks it there, and reloads or restarts Home Assistant |
 | [`ci/known_hosts`](ci/known_hosts) | The SSH add-on's pinned host key, for the CI deploy |
@@ -53,7 +53,7 @@ things in the UI and describe what they do in git.
 | Users, people, zones, and core settings such as network, location and units | Integrations whose docs configure them in `configuration.yaml`: YAML template sensors, `command_line`, `rest`, `shell_command`, `utility_meter`, and so on |
 | Dashboards in the default storage mode | Helpers declared in YAML (`input_boolean:`, `input_number:`, ...) |
 | | YAML-mode dashboards in `config/dashboards/`, registered under `lovelace: dashboards:` in `configuration.yaml` (read-only in the UI) |
-| Helpers created in the UI | Packages, if related YAML gets grouped by feature |
+| Helpers created in the UI | Packages: related YAML grouped by feature, one file each in `config/packages/` |
 | Add-ons and their options | |
 
 To check a specific integration, open its page on home-assistant.io. If it only
@@ -61,6 +61,21 @@ says it can be added through the UI and shows no `configuration.yaml` example,
 it's UI only. If it shows a YAML example, it can live here. When an integration
 supports both, prefer YAML for settings you want reviewed and versioned, and the
 UI for anything holding credentials or device pairing.
+
+## House maintenance
+
+[`config/packages/maintenance.yaml`](config/packages/maintenance.yaml) tracks
+recurring jobs such as softener salt, septic pumping and furnace service. Its
+header explains the schedules and how to add a task.
+
+- **Maintenance dashboard:** tap a task to mark it done today, or tap its icon
+  to type another date (`YYYY-MM-DD`). Clear the date to undo.
+- **Wall dashboard:** a one-line banner when anything is due or overdue.
+- **Saturday at 9 AM:** a notification listing what's overdue, due, or has never
+  been recorded. Nothing is sent when there's nothing to list.
+
+The task list is in git; the last-done dates are only on the Pi, so they're
+covered by HAOS backups.
 
 ## How changes ship
 
