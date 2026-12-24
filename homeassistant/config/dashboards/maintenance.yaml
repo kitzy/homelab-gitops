@@ -1,0 +1,298 @@
+---
+# House maintenance: what needs doing, and a button per task to mark it done.
+# Tasks and schedules are in packages/maintenance.yaml. Each tile shows when
+# the task was last done.
+#
+# Registered in configuration.yaml (lovelace: dashboards:
+# dashboard-maintenance). YAML-mode dashboards can't be edited in the UI:
+# change this file in a PR.
+title: Maintenance
+views:
+  - title: Tasks
+    path: tasks
+    type: sections
+    max_columns: 3
+    sections:
+      - type: grid
+        cards:
+          - type: markdown
+            grid_options: {columns: full}
+            content: |-
+              {% set tasks = state_attr('sensor.maintenance', 'tasks') or [] %}
+              {% macro day(d) %}{{ as_datetime(d).strftime('%b %-d, %Y') }}{% endmacro %}
+              {% set due = tasks | selectattr('status', 'in', ['overdue', 'due']) | list %}
+              ## Needs doing
+              {% for t in due %}
+              - {{ '🔴' if t.status == 'overdue' else '🟡' }} **{{ t.name }}**, {{ t.status }} ({{ day(t.due) }})
+              {% else %}
+              Nothing due.
+              {% endfor %}
+
+              ## Coming up
+              {% for t in (tasks | selectattr('status', 'eq', 'ok') | list)[:5] %}
+              - {{ t.name }}, {{ day(t.due) }}
+              {% else %}
+              Nothing scheduled yet.
+              {% endfor %}
+              {% set none_yet = tasks | selectattr('status', 'eq', 'unrecorded') | list %}
+              {% if none_yet %}
+
+              ## Never recorded
+              {{ none_yet | map(attribute='name') | join(', ') }}.
+              {% endif %}
+
+              *Tap a task to mark it done today. Tap its icon to enter another date, as YYYY-MM-DD.*
+      - type: grid
+        cards:
+          - type: heading
+            heading: Monthly
+          - type: tile
+            entity: input_text.maintenance_softener_salt
+            grid_options: {columns: full}
+            icon_tap_action: {action: more-info}
+            hold_action: {action: more-info}
+            tap_action:
+              action: perform-action
+              perform_action: script.maintenance_done
+              data: {task: softener_salt}
+              confirmation: {text: "Mark as done today: Softener salt?"}
+          - type: tile
+            entity: input_text.maintenance_alarm_test
+            grid_options: {columns: full}
+            icon_tap_action: {action: more-info}
+            hold_action: {action: more-info}
+            tap_action:
+              action: perform-action
+              perform_action: script.maintenance_done
+              data: {task: alarm_test}
+              confirmation: {text: "Mark as done today: Test smoke and CO alarms?"}
+          - type: tile
+            entity: input_text.maintenance_furnace_filter_check
+            grid_options: {columns: full}
+            icon_tap_action: {action: more-info}
+            hold_action: {action: more-info}
+            tap_action:
+              action: perform-action
+              perform_action: script.maintenance_done
+              data: {task: furnace_filter_check}
+              confirmation: {text: "Mark as done today: Check furnace filter?"}
+      - type: grid
+        cards:
+          - type: heading
+            heading: Every 3 months
+          - type: tile
+            entity: input_text.maintenance_furnace_filter
+            grid_options: {columns: full}
+            icon_tap_action: {action: more-info}
+            hold_action: {action: more-info}
+            tap_action:
+              action: perform-action
+              perform_action: script.maintenance_done
+              data: {task: furnace_filter}
+              confirmation: {text: "Mark as done today: Replace furnace filter?"}
+          - type: tile
+            entity: input_text.maintenance_gfci_test
+            grid_options: {columns: full}
+            icon_tap_action: {action: more-info}
+            hold_action: {action: more-info}
+            tap_action:
+              action: perform-action
+              perform_action: script.maintenance_done
+              data: {task: gfci_test}
+              confirmation: {text: "Mark as done today: Test GFCI outlets?"}
+          - type: tile
+            entity: input_text.maintenance_kitchen_filters
+            grid_options: {columns: full}
+            icon_tap_action: {action: more-info}
+            hold_action: {action: more-info}
+            tap_action:
+              action: perform-action
+              perform_action: script.maintenance_done
+              data: {task: kitchen_filters}
+              confirmation: {text: "Mark as done today: Clean range hood and dishwasher filters?"}
+      - type: grid
+        cards:
+          - type: heading
+            heading: Spring
+          - type: tile
+            entity: input_text.maintenance_ac_service
+            grid_options: {columns: full}
+            icon_tap_action: {action: more-info}
+            hold_action: {action: more-info}
+            tap_action:
+              action: perform-action
+              perform_action: script.maintenance_done
+              data: {task: ac_service}
+              confirmation: {text: "Mark as done today: AC service?"}
+          - type: tile
+            entity: input_text.maintenance_gutters_spring
+            grid_options: {columns: full}
+            icon_tap_action: {action: more-info}
+            hold_action: {action: more-info}
+            tap_action:
+              action: perform-action
+              perform_action: script.maintenance_done
+              data: {task: gutters_spring}
+              confirmation: {text: "Mark as done today: Clean gutters (spring)?"}
+          - type: tile
+            entity: input_text.maintenance_drain_field_spring
+            grid_options: {columns: full}
+            icon_tap_action: {action: more-info}
+            hold_action: {action: more-info}
+            tap_action:
+              action: perform-action
+              perform_action: script.maintenance_done
+              data: {task: drain_field_spring}
+              confirmation: {text: "Mark as done today: Walk the septic drain field (spring)?"}
+          - type: tile
+            entity: input_text.maintenance_roof_solar_check
+            grid_options: {columns: full}
+            icon_tap_action: {action: more-info}
+            hold_action: {action: more-info}
+            tap_action:
+              action: perform-action
+              perform_action: script.maintenance_done
+              data: {task: roof_solar_check}
+              confirmation: {text: "Mark as done today: Check roof and solar panels?"}
+          - type: tile
+            entity: input_text.maintenance_faucets_on
+            grid_options: {columns: full}
+            icon_tap_action: {action: more-info}
+            hold_action: {action: more-info}
+            tap_action:
+              action: perform-action
+              perform_action: script.maintenance_done
+              data: {task: faucets_on}
+              confirmation: {text: "Mark as done today: Turn on outdoor faucets?"}
+          - type: tile
+            entity: input_text.maintenance_well_test
+            grid_options: {columns: full}
+            icon_tap_action: {action: more-info}
+            hold_action: {action: more-info}
+            tap_action:
+              action: perform-action
+              perform_action: script.maintenance_done
+              data: {task: well_test}
+              confirmation: {text: "Mark as done today: Lab test the well water?"}
+          - type: tile
+            entity: input_text.maintenance_well_check
+            grid_options: {columns: full}
+            icon_tap_action: {action: more-info}
+            hold_action: {action: more-info}
+            tap_action:
+              action: perform-action
+              perform_action: script.maintenance_done
+              data: {task: well_check}
+              confirmation: {text: "Mark as done today: Check well cap and pressure tank?"}
+      - type: grid
+        cards:
+          - type: heading
+            heading: Summer
+          - type: tile
+            entity: input_text.maintenance_brine_tank
+            grid_options: {columns: full}
+            icon_tap_action: {action: more-info}
+            hold_action: {action: more-info}
+            tap_action:
+              action: perform-action
+              perform_action: script.maintenance_done
+              data: {task: brine_tank}
+              confirmation: {text: "Mark as done today: Clean softener brine tank?"}
+          - type: tile
+            entity: input_text.maintenance_water_heater_flush
+            grid_options: {columns: full}
+            icon_tap_action: {action: more-info}
+            hold_action: {action: more-info}
+            tap_action:
+              action: perform-action
+              perform_action: script.maintenance_done
+              data: {task: water_heater_flush}
+              confirmation: {text: "Mark as done today: Flush water heater?"}
+          - type: tile
+            entity: input_text.maintenance_dryer_vent
+            grid_options: {columns: full}
+            icon_tap_action: {action: more-info}
+            hold_action: {action: more-info}
+            tap_action:
+              action: perform-action
+              perform_action: script.maintenance_done
+              data: {task: dryer_vent}
+              confirmation: {text: "Mark as done today: Clean dryer vent duct?"}
+      - type: grid
+        cards:
+          - type: heading
+            heading: Fall
+          - type: tile
+            entity: input_text.maintenance_furnace_service
+            grid_options: {columns: full}
+            icon_tap_action: {action: more-info}
+            hold_action: {action: more-info}
+            tap_action:
+              action: perform-action
+              perform_action: script.maintenance_done
+              data: {task: furnace_service}
+              confirmation: {text: "Mark as done today: Furnace service?"}
+          - type: tile
+            entity: input_text.maintenance_faucets_off
+            grid_options: {columns: full}
+            icon_tap_action: {action: more-info}
+            hold_action: {action: more-info}
+            tap_action:
+              action: perform-action
+              perform_action: script.maintenance_done
+              data: {task: faucets_off}
+              confirmation: {text: "Mark as done today: Shut off and drain outdoor faucets?"}
+          - type: tile
+            entity: input_text.maintenance_drain_field_fall
+            grid_options: {columns: full}
+            icon_tap_action: {action: more-info}
+            hold_action: {action: more-info}
+            tap_action:
+              action: perform-action
+              perform_action: script.maintenance_done
+              data: {task: drain_field_fall}
+              confirmation: {text: "Mark as done today: Walk the septic drain field (fall)?"}
+          - type: tile
+            entity: input_text.maintenance_gutters_fall
+            grid_options: {columns: full}
+            icon_tap_action: {action: more-info}
+            hold_action: {action: more-info}
+            tap_action:
+              action: perform-action
+              perform_action: script.maintenance_done
+              data: {task: gutters_fall}
+              confirmation: {text: "Mark as done today: Clean gutters (fall)?"}
+      - type: grid
+        cards:
+          - type: heading
+            heading: Every few years
+          - type: tile
+            entity: input_text.maintenance_septic_service
+            grid_options: {columns: full}
+            icon_tap_action: {action: more-info}
+            hold_action: {action: more-info}
+            tap_action:
+              action: perform-action
+              perform_action: script.maintenance_done
+              data: {task: septic_service}
+              confirmation: {text: "Mark as done today: Septic inspection and pumping?"}
+          - type: tile
+            entity: input_text.maintenance_anode_rod
+            grid_options: {columns: full}
+            icon_tap_action: {action: more-info}
+            hold_action: {action: more-info}
+            tap_action:
+              action: perform-action
+              perform_action: script.maintenance_done
+              data: {task: anode_rod}
+              confirmation: {text: "Mark as done today: Check water heater anode rod?"}
+          - type: tile
+            entity: input_text.maintenance_well_test_full
+            grid_options: {columns: full}
+            icon_tap_action: {action: more-info}
+            hold_action: {action: more-info}
+            tap_action:
+              action: perform-action
+              perform_action: script.maintenance_done
+              data: {task: well_test_full}
+              confirmation: {text: "Mark as done today: Wider well test (arsenic and PFAS)?"}
