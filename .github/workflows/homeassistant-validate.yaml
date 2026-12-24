@@ -55,13 +55,23 @@ jobs:
           cp -R homeassistant/config/. "$RUNNER_TEMP/config/"
           cp homeassistant/ci/secrets.yaml "$RUNNER_TEMP/config/secrets.yaml"
 
+      # check_config exits 0 for some mistakes. Invalid options for most
+      # integrations count as warnings, so fail on those too. An invalid
+      # automation, script or template is only logged as an error (Home
+      # Assistant would disable it and carry on), so look for those in the log.
       - name: Run check_config
+        shell: bash # with pipefail, so tee doesn't hide a failure
         run: |
           docker run --rm \
             -v "$RUNNER_TEMP/config:/config" \
             --entrypoint python3 \
             "ghcr.io/home-assistant/home-assistant:${HA_VERSION}" \
-            -m homeassistant --script check_config --config /config
+            -m homeassistant --script check_config --fail-on-warnings --config /config \
+            2>&1 | tee "$RUNNER_TEMP/check_config.log"
+          if grep -qE '^(ERROR|CRITICAL):' "$RUNNER_TEMP/check_config.log"; then
+            echo "::error::check_config logged errors, see above."
+            exit 1
+          fi
 
   deploy:
     name: Deploy to the Pi

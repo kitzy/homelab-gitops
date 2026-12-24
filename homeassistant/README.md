@@ -66,7 +66,7 @@ UI for anything holding credentials or device pairing.
 
 | Step | What happens |
 |------|--------------|
-| PR touching `homeassistant/**` | [`homeassistant-validate.yaml`](../.github/workflows/homeassistant-validate.yaml) runs Home Assistant's `check_config` on `config/` with the placeholder secrets. [`pr-validation.yaml`](../.github/workflows/pr-validation.yaml) runs yamllint as for every YAML file. |
+| PR touching `homeassistant/**` | [`homeassistant-validate.yaml`](../.github/workflows/homeassistant-validate.yaml) runs Home Assistant's `check_config` on `config/` with the placeholder secrets. It also fails on warnings and logged errors, such as an invalid automation, which `check_config` alone lets through. [`pr-validation.yaml`](../.github/workflows/pr-validation.yaml) runs yamllint as for every YAML file. |
 | Merge to `main` | The check runs again, then the deploy job joins the tailnet as an ephemeral `tag:ci` node and runs [`ci/deploy.sh`](ci/deploy.sh) against the Pi. |
 
 What a deploy does, in order:
