@@ -1,0 +1,11 @@
+---
+# Theme for the wall tablets (dashboards/panels.yaml): bigger text and rows than
+# Home Assistant's default, so readings are legible from across the room and
+# controls are easy to tap. The columns are widened to fill the 11-inch screen.
+panel:
+  ha-section-grid-row-height: 64px
+  ha-view-sections-column-max-width: 596px
+  ha-tile-info-primary-font-size: 18px
+  ha-tile-info-primary-line-height: 24px
+  ha-tile-info-secondary-font-size: 24px
+  ha-tile-info-secondary-line-height: 32px

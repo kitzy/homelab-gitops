@@ -86,6 +86,18 @@ Then refresh the dashboard. It relies on two naming rules:
 - Area IDs match, for example `den` or `bedroom_1`. An area's ID is set when it's
   created and doesn't change when it's renamed.
 
+## Room tablets
+
+The Panels dashboard has one page per room, for the touchscreen on that room's
+wall. The den is the first, at `/dashboard-panels/den`. Pages are laid out for a
+Samsung Galaxy Tab A11+ held sideways and fit on one screen.
+
+- **Pages:** [`config/dashboards/panels.yaml`](config/dashboards/panels.yaml).
+  To add a room, copy a view and change the names.
+- **Size of text and rows:** [`config/themes/panel.yaml`](config/themes/panel.yaml).
+- **Light and fan:** hidden until they exist. Name the switches `<room>_light`
+  and `<room>_fan` in Zigbee2MQTT and they appear.
+
 ## House maintenance
 
 [`config/packages/maintenance.yaml`](config/packages/maintenance.yaml) tracks
