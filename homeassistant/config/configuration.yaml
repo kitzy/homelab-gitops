@@ -36,6 +36,13 @@ lovelace:
       icon: mdi:monitor-dashboard
       show_in_sidebar: true
       require_admin: false
+    dashboard-rooms:
+      mode: yaml
+      filename: dashboards/rooms.yaml
+      title: Rooms
+      icon: mdi:floor-plan
+      show_in_sidebar: true
+      require_admin: false
     dashboard-maintenance:
       mode: yaml
       filename: dashboards/maintenance.yaml
