@@ -43,6 +43,14 @@ lovelace:
       icon: mdi:floor-plan
       show_in_sidebar: true
       require_admin: false
+    # One page per room, for the tablet on that room's wall.
+    dashboard-panels:
+      mode: yaml
+      filename: dashboards/panels.yaml
+      title: Panels
+      icon: mdi:tablet-dashboard
+      show_in_sidebar: true
+      require_admin: false
     # The floorplan. dashboards/map.yaml is only on the Pi, because this repo is
     # public and it shows the layout of the house. See README.md.
     dashboard-map:

@@ -1,0 +1,149 @@
+---
+# Panels: one page per room for the touchscreen on that room's wall. Each tablet
+# opens its own page, for example /dashboard-panels/den, and stays there.
+#
+# Laid out for a Samsung Galaxy Tab A11+ held sideways (1280 x 800 CSS px), so
+# everything fits on one screen without scrolling. Top to bottom: the room's
+# readings with a 24-hour graph, light and fan, then media. themes/panel.yaml
+# makes the text and rows bigger.
+#
+# The light and fan are here before the switches are. Each appears once an
+# entity with that name exists: name the switches <room>_light and <room>_fan in
+# Zigbee2MQTT. To add a room, copy a view and change the names. This repo is
+# public, so rooms are numbered instead of using people's names.
+#
+# Registered in configuration.yaml (lovelace: dashboards: dashboard-panels).
+# YAML-mode dashboards can't be edited in the UI: change this file in a PR.
+title: Panels
+views:
+  - title: Den
+    path: den
+    icon: mdi:television
+    type: sections
+    max_columns: 2
+    theme: panel
+    sections:
+      # --- Readings ---
+      # Occupancy is three tiles with only one visible at a time, as in
+      # rooms.yaml, so it reads "Occupied" or "Empty".
+      - type: grid
+        column_span: 2
+        cards:
+          - type: tile
+            entity: binary_sensor.den_fp300_presence
+            name: Occupied
+            icon: mdi:account
+            color: green
+            state_content: last_changed
+            vertical: true
+            grid_options: {columns: 6, rows: 3}
+            visibility:
+              - condition: state
+                entity: binary_sensor.den_fp300_presence
+                state: "on"
+          - type: tile
+            entity: binary_sensor.den_fp300_presence
+            name: Empty
+            icon: mdi:account-off-outline
+            color: grey
+            state_content: last_changed
+            vertical: true
+            grid_options: {columns: 6, rows: 3}
+            visibility:
+              - condition: state
+                entity: binary_sensor.den_fp300_presence
+                state: "off"
+          - type: tile
+            entity: binary_sensor.den_fp300_presence
+            name: Occupancy
+            icon: mdi:account-question
+            color: grey
+            state_content: state
+            vertical: true
+            grid_options: {columns: 6, rows: 3}
+            visibility:
+              - condition: state
+                entity: binary_sensor.den_fp300_presence
+                state_not: ["on", "off"]
+          - type: tile
+            entity: sensor.den_fp300_temperature
+            name: Temperature
+            color: orange
+            vertical: true
+            grid_options: {columns: 6, rows: 3}
+            features:
+              - type: trend-graph
+                hours_to_show: 24
+          - type: tile
+            entity: sensor.den_fp300_humidity
+            name: Humidity
+            color: blue
+            vertical: true
+            grid_options: {columns: 6, rows: 3}
+            features:
+              - type: trend-graph
+                hours_to_show: 24
+          - type: tile
+            entity: sensor.den_fp300_illuminance
+            name: Light level
+            color: amber
+            vertical: true
+            grid_options: {columns: 6, rows: 3}
+            features:
+              - type: trend-graph
+                hours_to_show: 24
+      # --- Light and fan ---
+      # Tap the icon to turn it on or off, drag the bar for brightness or speed.
+      - type: grid
+        visibility:
+          - condition: state
+            entity: light.den_light
+            state_not: unavailable
+        cards:
+          - type: tile
+            entity: light.den_light
+            name: Light
+            color: amber
+            tap_action: {action: toggle}
+            grid_options: {columns: full, rows: 2}
+            features:
+              - type: light-brightness
+      - type: grid
+        visibility:
+          - condition: state
+            entity: fan.den_fan
+            state_not: unavailable
+        cards:
+          - type: tile
+            entity: fan.den_fan
+            name: Fan
+            color: teal
+            tap_action: {action: toggle}
+            grid_options: {columns: full, rows: 2}
+            features:
+              - type: fan-speed
+      # --- Media ---
+      # These entity IDs say living_room because the devices were first set up
+      # there. Both are in the den.
+      - type: grid
+        cards:
+          - type: tile
+            entity: media_player.living_room_home_theater
+            name: Home Theater
+            color: purple
+            grid_options: {columns: full, rows: 4}
+            features:
+              - type: media-player-source
+              - type: media-player-volume-slider
+              - type: media-player-playback
+      - type: grid
+        cards:
+          - type: tile
+            entity: media_player.living_room_living_room
+            name: Apple TV
+            color: purple
+            state_content: [state, media_title]
+            grid_options: {columns: full, rows: 4}
+            features:
+              - type: media-player-source
+              - type: media-player-playback
