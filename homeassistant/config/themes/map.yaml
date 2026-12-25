@@ -1,0 +1,8 @@
+---
+# Theme for the floorplan (dashboards/map.yaml, which is only on the Pi): a dark
+# background to match the drawing, and no card border around it.
+map:
+  lovelace-background: "#11161b"
+  card-background-color: "#11161b"
+  ha-card-border-width: 0px
+  ha-card-box-shadow: none
