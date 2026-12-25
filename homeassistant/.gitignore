@@ -14,3 +14,5 @@ config/*.log.fault
 config/deps/
 config/tts/
 config/backups/
+# Zigbee2MQTT's data folder: its config holds the Zigbee network key.
+config/zigbee2mqtt/

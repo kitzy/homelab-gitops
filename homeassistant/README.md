@@ -38,6 +38,8 @@ the result.
   the `http` reverse-proxy settings Tailscale Serve needs (`use_x_forwarded_for`,
   `trusted_proxies: 127.0.0.1/32`). Manage these in the UI; HAOS backups cover
   them.
+- **`zigbee2mqtt/`.** Zigbee2MQTT's data folder, which includes the Zigbee
+  network key. See [Zigbee](#zigbee).
 - The database, logs, and caches.
 
 ## UI or git?
@@ -76,6 +78,55 @@ header explains the schedules and how to add a task.
 
 The task list is in git; the last-done dates are only on the Pi, so they're
 covered by HAOS backups.
+
+## Zigbee
+
+Zigbee devices connect through Zigbee2MQTT. None of this is deployed from the
+repo: the apps (add-ons) and their options are managed in the UI. These notes
+are for setting it up again or adding a device.
+
+| Piece | What it is |
+|-------|------------|
+| Coordinator | SMLIGHT SLZB-06Mg24U in the garage, on Ethernet. It needs a DHCP reservation, because Zigbee2MQTT connects to it by IP address |
+| Mosquitto broker | App. Home Assistant connects to it with the MQTT integration |
+| Zigbee2MQTT | App from `https://github.com/zigbee2mqtt/hassio-zigbee2mqtt`. Serial port `tcp://<coordinator-ip>:6638`, adapter `ember` |
+
+**Don't add ZHA.** Home Assistant offers the coordinator as a discovered ZHA
+device, but only one of ZHA and Zigbee2MQTT can use the radio at a time.
+Zigbee2MQTT was chosen because it supports the FP300's presence entity and its
+settings.
+
+**Never commit `/config/zigbee2mqtt/`.** Its `configuration.yaml` holds the
+Zigbee network key, and this repo is public. It's in
+[`.gitignore`](.gitignore). Rely on HAOS backups that include apps.
+
+### Adding an Aqara FP300
+
+The FP300 presence sensors ship in Thread mode, so switch each one first:
+
+1. In the Aqara Home app, add the sensor and choose **Zigbee**. No Aqara hub is
+   needed.
+2. In Zigbee2MQTT, turn on **Permit join**. If the sensor doesn't appear, hold
+   its button for 5 seconds. It shows up as `PS-S04D`.
+3. Rename it `<room>_fp300`, with **Update Home Assistant entity ID** ticked,
+   and turn off **Permit join**.
+4. Assign its area in Home Assistant.
+
+Use `binary_sensor.<room>_fp300_presence` in automations, not
+`..._pir_detection`, which only sees movement.
+
+Settings in use on the living room sensor (firmware 6542):
+
+| Setting | Value | Default |
+|---------|-------|---------|
+| Absence delay timer | 60 s | 10 s |
+| Motion sensitivity | high | medium |
+| AI sensitivity adaptive | off | on |
+| Presence detection options | both | both |
+
+After it was mounted, that sensor didn't report presence until AI sensitivity
+adaptive was turned off and it was restarted with **Restart device**. Both were
+done together, so it isn't known which one fixed it.
 
 ## How changes ship
 
