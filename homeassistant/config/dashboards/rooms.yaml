@@ -1,0 +1,320 @@
+---
+# Rooms: whether each room is occupied, and its temperature, humidity and light
+# level. One section per room, fed by that room's Aqara FP300 presence sensor.
+#
+# Sensors are named <room>_fp300 in Zigbee2MQTT, which gives entities like
+# binary_sensor.<room>_fp300_presence. Rooms without a sensor yet are already
+# here, but hidden: each one appears once a sensor with that name is paired. To
+# add another room, copy a section and change the names.
+#
+# Occupancy is three tiles with only one visible at a time, so it reads
+# "Occupied" or "Empty" instead of Home Assistant's "Detected" or "Clear". The
+# third shows the raw state if the sensor is unavailable. The time is how long
+# it's been that way. Tap any tile for its history.
+#
+# Registered in configuration.yaml (lovelace: dashboards: dashboard-rooms).
+# YAML-mode dashboards can't be edited in the UI: change this file in a PR.
+title: Rooms
+views:
+  - title: Rooms
+    path: rooms
+    type: sections
+    max_columns: 3
+    sections:
+      # --- Living Room ---
+      - type: grid
+        cards:
+          - type: heading
+            heading: Living Room
+            icon: mdi:sofa
+          - type: tile
+            entity: binary_sensor.living_room_fp300_presence
+            name: Occupied
+            icon: mdi:account
+            color: green
+            state_content: last_changed
+            grid_options: {columns: full}
+            visibility:
+              - condition: state
+                entity: binary_sensor.living_room_fp300_presence
+                state: "on"
+          - type: tile
+            entity: binary_sensor.living_room_fp300_presence
+            name: Empty
+            icon: mdi:account-off-outline
+            color: grey
+            state_content: last_changed
+            grid_options: {columns: full}
+            visibility:
+              - condition: state
+                entity: binary_sensor.living_room_fp300_presence
+                state: "off"
+          - type: tile
+            entity: binary_sensor.living_room_fp300_presence
+            name: Occupancy
+            icon: mdi:account-question
+            color: grey
+            state_content: state
+            grid_options: {columns: full}
+            visibility:
+              - condition: state
+                entity: binary_sensor.living_room_fp300_presence
+                state_not: ["on", "off"]
+          - type: tile
+            entity: sensor.living_room_fp300_temperature
+            name: Temperature
+            color: orange
+            vertical: true
+            grid_options: {columns: 4, rows: 2}
+          - type: tile
+            entity: sensor.living_room_fp300_humidity
+            name: Humidity
+            color: blue
+            vertical: true
+            grid_options: {columns: 4, rows: 2}
+          - type: tile
+            entity: sensor.living_room_fp300_illuminance
+            name: Light
+            color: amber
+            vertical: true
+            grid_options: {columns: 4, rows: 2}
+      # --- Kitzy's Bedroom ---
+      - type: grid
+        cards:
+          - type: heading
+            heading: Kitzy's Bedroom
+            icon: mdi:bed
+          - type: tile
+            entity: binary_sensor.kitzys_bedroom_fp300_presence
+            name: Occupied
+            icon: mdi:account
+            color: green
+            state_content: last_changed
+            grid_options: {columns: full}
+            visibility:
+              - condition: state
+                entity: binary_sensor.kitzys_bedroom_fp300_presence
+                state: "on"
+          - type: tile
+            entity: binary_sensor.kitzys_bedroom_fp300_presence
+            name: Empty
+            icon: mdi:account-off-outline
+            color: grey
+            state_content: last_changed
+            grid_options: {columns: full}
+            visibility:
+              - condition: state
+                entity: binary_sensor.kitzys_bedroom_fp300_presence
+                state: "off"
+          - type: tile
+            entity: binary_sensor.kitzys_bedroom_fp300_presence
+            name: Occupancy
+            icon: mdi:account-question
+            color: grey
+            state_content: state
+            grid_options: {columns: full}
+            visibility:
+              - condition: state
+                entity: binary_sensor.kitzys_bedroom_fp300_presence
+                state_not: ["on", "off"]
+          - type: tile
+            entity: sensor.kitzys_bedroom_fp300_temperature
+            name: Temperature
+            color: orange
+            vertical: true
+            grid_options: {columns: 4, rows: 2}
+          - type: tile
+            entity: sensor.kitzys_bedroom_fp300_humidity
+            name: Humidity
+            color: blue
+            vertical: true
+            grid_options: {columns: 4, rows: 2}
+          - type: tile
+            entity: sensor.kitzys_bedroom_fp300_illuminance
+            name: Light
+            color: amber
+            vertical: true
+            grid_options: {columns: 4, rows: 2}
+      # --- Kitchen ---
+      - type: grid
+        visibility:
+          - condition: state
+            entity: binary_sensor.kitchen_fp300_presence
+            state_not: unavailable
+        cards:
+          - type: heading
+            heading: Kitchen
+            icon: mdi:stove
+          - type: tile
+            entity: binary_sensor.kitchen_fp300_presence
+            name: Occupied
+            icon: mdi:account
+            color: green
+            state_content: last_changed
+            grid_options: {columns: full}
+            visibility:
+              - condition: state
+                entity: binary_sensor.kitchen_fp300_presence
+                state: "on"
+          - type: tile
+            entity: binary_sensor.kitchen_fp300_presence
+            name: Empty
+            icon: mdi:account-off-outline
+            color: grey
+            state_content: last_changed
+            grid_options: {columns: full}
+            visibility:
+              - condition: state
+                entity: binary_sensor.kitchen_fp300_presence
+                state: "off"
+          - type: tile
+            entity: binary_sensor.kitchen_fp300_presence
+            name: Occupancy
+            icon: mdi:account-question
+            color: grey
+            state_content: state
+            grid_options: {columns: full}
+            visibility:
+              - condition: state
+                entity: binary_sensor.kitchen_fp300_presence
+                state_not: ["on", "off"]
+          - type: tile
+            entity: sensor.kitchen_fp300_temperature
+            name: Temperature
+            color: orange
+            vertical: true
+            grid_options: {columns: 4, rows: 2}
+          - type: tile
+            entity: sensor.kitchen_fp300_humidity
+            name: Humidity
+            color: blue
+            vertical: true
+            grid_options: {columns: 4, rows: 2}
+          - type: tile
+            entity: sensor.kitchen_fp300_illuminance
+            name: Light
+            color: amber
+            vertical: true
+            grid_options: {columns: 4, rows: 2}
+      # --- Dining Room ---
+      - type: grid
+        visibility:
+          - condition: state
+            entity: binary_sensor.dining_room_fp300_presence
+            state_not: unavailable
+        cards:
+          - type: heading
+            heading: Dining Room
+            icon: mdi:silverware-fork-knife
+          - type: tile
+            entity: binary_sensor.dining_room_fp300_presence
+            name: Occupied
+            icon: mdi:account
+            color: green
+            state_content: last_changed
+            grid_options: {columns: full}
+            visibility:
+              - condition: state
+                entity: binary_sensor.dining_room_fp300_presence
+                state: "on"
+          - type: tile
+            entity: binary_sensor.dining_room_fp300_presence
+            name: Empty
+            icon: mdi:account-off-outline
+            color: grey
+            state_content: last_changed
+            grid_options: {columns: full}
+            visibility:
+              - condition: state
+                entity: binary_sensor.dining_room_fp300_presence
+                state: "off"
+          - type: tile
+            entity: binary_sensor.dining_room_fp300_presence
+            name: Occupancy
+            icon: mdi:account-question
+            color: grey
+            state_content: state
+            grid_options: {columns: full}
+            visibility:
+              - condition: state
+                entity: binary_sensor.dining_room_fp300_presence
+                state_not: ["on", "off"]
+          - type: tile
+            entity: sensor.dining_room_fp300_temperature
+            name: Temperature
+            color: orange
+            vertical: true
+            grid_options: {columns: 4, rows: 2}
+          - type: tile
+            entity: sensor.dining_room_fp300_humidity
+            name: Humidity
+            color: blue
+            vertical: true
+            grid_options: {columns: 4, rows: 2}
+          - type: tile
+            entity: sensor.dining_room_fp300_illuminance
+            name: Light
+            color: amber
+            vertical: true
+            grid_options: {columns: 4, rows: 2}
+      # --- Garage ---
+      - type: grid
+        visibility:
+          - condition: state
+            entity: binary_sensor.garage_fp300_presence
+            state_not: unavailable
+        cards:
+          - type: heading
+            heading: Garage
+            icon: mdi:garage
+          - type: tile
+            entity: binary_sensor.garage_fp300_presence
+            name: Occupied
+            icon: mdi:account
+            color: green
+            state_content: last_changed
+            grid_options: {columns: full}
+            visibility:
+              - condition: state
+                entity: binary_sensor.garage_fp300_presence
+                state: "on"
+          - type: tile
+            entity: binary_sensor.garage_fp300_presence
+            name: Empty
+            icon: mdi:account-off-outline
+            color: grey
+            state_content: last_changed
+            grid_options: {columns: full}
+            visibility:
+              - condition: state
+                entity: binary_sensor.garage_fp300_presence
+                state: "off"
+          - type: tile
+            entity: binary_sensor.garage_fp300_presence
+            name: Occupancy
+            icon: mdi:account-question
+            color: grey
+            state_content: state
+            grid_options: {columns: full}
+            visibility:
+              - condition: state
+                entity: binary_sensor.garage_fp300_presence
+                state_not: ["on", "off"]
+          - type: tile
+            entity: sensor.garage_fp300_temperature
+            name: Temperature
+            color: orange
+            vertical: true
+            grid_options: {columns: 4, rows: 2}
+          - type: tile
+            entity: sensor.garage_fp300_humidity
+            name: Humidity
+            color: blue
+            vertical: true
+            grid_options: {columns: 4, rows: 2}
+          - type: tile
+            entity: sensor.garage_fp300_illuminance
+            name: Light
+            color: amber
+            vertical: true
+            grid_options: {columns: 4, rows: 2}
