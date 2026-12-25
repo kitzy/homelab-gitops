@@ -22,8 +22,69 @@ views:
     type: sections
     max_columns: 3
     sections:
+      # --- Den ---
+      - type: grid
+        cards:
+          - type: heading
+            heading: Den
+            icon: mdi:television
+          - type: tile
+            entity: binary_sensor.den_fp300_presence
+            name: Occupied
+            icon: mdi:account
+            color: green
+            state_content: last_changed
+            grid_options: {columns: full}
+            visibility:
+              - condition: state
+                entity: binary_sensor.den_fp300_presence
+                state: "on"
+          - type: tile
+            entity: binary_sensor.den_fp300_presence
+            name: Empty
+            icon: mdi:account-off-outline
+            color: grey
+            state_content: last_changed
+            grid_options: {columns: full}
+            visibility:
+              - condition: state
+                entity: binary_sensor.den_fp300_presence
+                state: "off"
+          - type: tile
+            entity: binary_sensor.den_fp300_presence
+            name: Occupancy
+            icon: mdi:account-question
+            color: grey
+            state_content: state
+            grid_options: {columns: full}
+            visibility:
+              - condition: state
+                entity: binary_sensor.den_fp300_presence
+                state_not: ["on", "off"]
+          - type: tile
+            entity: sensor.den_fp300_temperature
+            name: Temperature
+            color: orange
+            vertical: true
+            grid_options: {columns: 4, rows: 2}
+          - type: tile
+            entity: sensor.den_fp300_humidity
+            name: Humidity
+            color: blue
+            vertical: true
+            grid_options: {columns: 4, rows: 2}
+          - type: tile
+            entity: sensor.den_fp300_illuminance
+            name: Light
+            color: amber
+            vertical: true
+            grid_options: {columns: 4, rows: 2}
       # --- Living Room ---
       - type: grid
+        visibility:
+          - condition: state
+            entity: binary_sensor.living_room_fp300_presence
+            state_not: unavailable
         cards:
           - type: heading
             heading: Living Room

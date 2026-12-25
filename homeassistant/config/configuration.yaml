@@ -43,6 +43,15 @@ lovelace:
       icon: mdi:floor-plan
       show_in_sidebar: true
       require_admin: false
+    # The floorplan. dashboards/map.yaml is only on the Pi, because this repo is
+    # public and it shows the layout of the house. See README.md.
+    dashboard-map:
+      mode: yaml
+      filename: dashboards/map.yaml
+      title: Map
+      icon: mdi:home-map-marker
+      show_in_sidebar: true
+      require_admin: false
     dashboard-maintenance:
       mode: yaml
       filename: dashboards/maintenance.yaml

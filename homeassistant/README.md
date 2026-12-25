@@ -40,6 +40,8 @@ the result.
   them.
 - **`zigbee2mqtt/`.** Zigbee2MQTT's data folder, which includes the Zigbee
   network key. See [Zigbee](#zigbee).
+- **`dashboards/map.yaml`.** The floorplan dashboard, because it shows the layout
+  of the house. See [Floorplan map](#floorplan-map).
 - The database, logs, and caches.
 
 ## UI or git?
@@ -63,6 +65,26 @@ says it can be added through the UI and shows no `configuration.yaml` example,
 it's UI only. If it shows a YAML example, it can live here. When an integration
 supports both, prefer YAML for settings you want reviewed and versioned, and the
 UI for anything holding credentials or device pairing.
+
+## Floorplan map
+
+The Map dashboard shows which rooms are occupied, with each room's temperature,
+humidity and light. Tapping a room opens a page of the devices in its area.
+
+`configuration.yaml` registers it, and [`config/themes/map.yaml`](config/themes/map.yaml)
+styles it. The dashboard itself, `config/dashboards/map.yaml`, is only on the Pi
+and in [`.gitignore`](.gitignore). Deploys leave it alone, and HAOS backups cover
+it. Without the file, the Map dashboard is blank and nothing else is affected. To install or update it:
+
+```bash
+ssh root@homeassistant 'cat > /homeassistant/dashboards/map.yaml' < map.yaml
+```
+
+Then refresh the dashboard. It relies on two naming rules:
+
+- Sensors are named `<room>_fp300` (see [Adding an Aqara FP300](#adding-an-aqara-fp300)).
+- Area IDs match, for example `den` or `bedroom_1`. An area's ID is set when it's
+  created and doesn't change when it's renamed.
 
 ## House maintenance
 
@@ -115,7 +137,7 @@ The FP300 presence sensors ship in Thread mode, so switch each one first:
 Use `binary_sensor.<room>_fp300_presence` in automations, not
 `..._pir_detection`, which only sees movement.
 
-Settings in use on the living room sensor (firmware 6542):
+Settings in use on the den sensor (firmware 6542):
 
 | Setting | Value | Default |
 |---------|-------|---------|
