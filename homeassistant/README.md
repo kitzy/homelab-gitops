@@ -101,6 +101,34 @@ header explains the schedules and how to add a task.
 The task list is in git; the last-done dates are only on the Pi, so they're
 covered by HAOS backups.
 
+## Choosing devices
+
+Zigbee, through Zigbee2MQTT, is the default for anything with a good Zigbee
+version: sensors, dimmers, fan controls and most small devices.
+
+- **It strengthens the network the sensors use.** The presence sensors run on
+  batteries, so they don't relay signals. Wired Zigbee devices usually do.
+- **It exposes more settings.** Matter covers the basics, but often leaves out a
+  device's own options.
+- **There's one system to run and troubleshoot.**
+
+Exceptions:
+
+| Device | Use |
+|--------|-----|
+| Locks | Pick the lock first. Z-Wave is fine, and Home Assistant already has a Z-Wave stick |
+| Cameras and doorbells | Wi-Fi or Ethernet |
+| Shades | Decide case by case, since some of the best use their own system |
+| Anything without a good Zigbee version | Matter or Thread |
+
+For lights and fans, the wall control is the smart device. Don't put smart bulbs
+behind an ordinary switch, and make sure the wall control still works when Home
+Assistant is down.
+
+Before buying wall switches, check the box for a neutral wire. Without one, some
+Zigbee switches need an extra part at the light, lose features, or don't relay
+signals for other devices.
+
 ## Zigbee
 
 Zigbee devices connect through Zigbee2MQTT. None of this is deployed from the
