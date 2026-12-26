@@ -98,7 +98,7 @@ services:
 
   bazarr:
     # renovate: datasource=github-releases depName=linuxserver/docker-bazarr
-    image: linuxserver/bazarr:v1.6.3-ls377
+    image: linuxserver/bazarr:v1.6.3-ls378
     container_name: bazarr
     profiles: [enabled]
     environment:
