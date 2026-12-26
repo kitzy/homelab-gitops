@@ -1,4 +1,4 @@
-# splitwise-mcp: a read-only Splitwise connector for Claude.
+# splitwise-mcp: a Splitwise connector for Claude. It reads, and records payments.
 # Code: ../workers/splitwise-mcp. Setup: ../README.md.
 
 locals {

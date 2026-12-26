@@ -12,7 +12,7 @@ const other = await generateKeyPair("RS256");
 const jwk = { ...(await exportJWK(publicKey)), kid: "k1", alg: "RS256", use: "sig" };
 
 const seen = [];
-let status = 200;
+let status = 200, posted = [], history = [], refuse = false;
 const me = { id: 1, first_name: "Owner", last_name: null };
 const friend = { id: 2, first_name: "Friend", last_name: "Example", email: "private@example.com", balance: [{ currency_code: "USD", amount: "12.50" }] };
 const expense = (id, extra) => ({
@@ -25,10 +25,21 @@ const http = createServer((req, res) => {
   const url = new URL(req.url, "http://x");
   const send = (code, body) => { res.writeHead(code, { "content-type": "application/json" }); res.end(JSON.stringify(body)); };
   if (url.pathname === "/cdn-cgi/access/certs") return send(200, { keys: [jwk] });
+  if (req.method === "POST") {
+    let body = "";
+    req.on("data", (d) => (body += d)).on("end", () => {
+      const b = JSON.parse(body);
+      posted.push({ path: url.pathname, body: b, auth: req.headers.authorization });
+      if (refuse) return send(200, { expenses: [], errors: { base: ["No"] } });
+      send(200, { expenses: [expense(99, { cost: b.cost, date: b.date, payment: b.payment, details: b.details })], errors: {} });
+    });
+    return;
+  }
   seen.push({ method: req.method, path: url.pathname, query: Object.fromEntries(url.searchParams), auth: req.headers.authorization });
   if (status !== 200) return send(status, {});
   if (url.pathname === "/get_current_user") return send(200, { user: me });
   if (url.pathname === "/get_friends") return send(200, { friends: [friend] });
+  if (url.pathname === "/get_expenses" && url.searchParams.get("dated_before")) return send(200, { expenses: history });
   if (url.pathname === "/get_expenses") return send(200, { expenses: [expense(10), expense(11, { payment: true, deleted_at: "2026-12-03T00:00:00Z" })] });
   send(404, {});
 });
@@ -79,10 +90,10 @@ try {
   assert.equal(seen.length, 0, "a refused request reached Splitwise");
 
   const init = await parse(await post(await token(), "initialize", { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "t", version: "1" } }));
-  assert.equal(init.result.serverInfo.name, "splitwise-readonly");
+  assert.equal(init.result.serverInfo.name, "splitwise");
   const { tools } = (await parse(await post(await token(), "tools/list"))).result;
-  assert.deepEqual(tools.map((t) => t.name).sort(), ["get_balances", "get_me", "list_expenses"]);
-  assert.ok(tools.every((t) => t.annotations.readOnlyHint));
+  assert.deepEqual(tools.map((t) => t.name).sort(), ["get_balances", "get_me", "list_expenses", "record_payment"]);
+  assert.ok(tools.every((t) => t.annotations.readOnlyHint === (t.name !== "record_payment")));
 
   assert.deepEqual(JSON.parse((await call("get_me")).content[0].text), { user_id: 1, name: "Owner" });
   const balances = (await call("get_balances")).content[0].text;
@@ -95,13 +106,51 @@ try {
   assert.equal(JSON.parse((await call("list_expenses", { friend_id: 2 })).content[0].text).next_offset, null);
   assert.ok((await call("list_expenses", { friend_id: 2, dated_after: "yesterday" })).isError);
 
+  // Recording a payment.
+  const pay = { friend_id: 2, amount: "10.00", date: "2026-12-16", reference: "deposit-1" };
+  const paid = (id, extra) => expense(id, { payment: true, cost: "10.0", users: [{ user_id: 2, user: friend, paid_share: "10.0", owed_share: "0.0" }, { user_id: 1, user: me, paid_share: "0.0", owed_share: "10.0" }], ...extra });
+  const blocked = async (why, args, words) => {
+    const r = await call("record_payment", { ...pay, ...args });
+    assert.ok(r.isError && r.content[0].text.includes(words), `${why}: ${JSON.stringify(r)}`);
+    assert.equal(posted.length, 0, `${why} was sent to Splitwise`);
+  };
+  await blocked("above the balance", { amount: "12.51" }, "more than the 12.50");
+  await blocked("unknown friend", { friend_id: 3 }, "no friend");
+  await blocked("zero", { amount: "0.00" }, "more than zero");
+  await blocked("negative", { amount: "-5.00" }, "");
+  await blocked("future date", { date: "2999-01-01" }, "future");
+  await blocked("impossible date", { date: "2026-02-30" }, "doesn't exist");
+  history = [paid(20)];
+  await blocked("same amount nearby", {}, "same amount");
+  history = [paid(21, { cost: "7.0", details: "Recorded by Claude [ref deposit-1]" })];
+  await blocked("same deposit", { allow_same_amount: true }, "already has this reference");
+  history = [paid(22, { details: "[ref deposit-1]", deleted_at: "2026-12-17T00:00:00Z" })];
+  await blocked("deleted by someone", {}, "someone deleted it");
+  history = Array.from({ length: 100 }, (_, i) => expense(100 + i));
+  await blocked("too much to check", {}, "too many entries");
+
+  // An expense or a deleted payment for the same amount is no duplicate.
+  history = [expense(23, { cost: "10.0" }), paid(24, { deleted_at: "2026-12-17T00:00:00Z" })];
+  const done = JSON.parse((await call("record_payment", pay)).content[0].text);
+  assert.deepEqual([done.recorded, done.id, done.amount, done.saved_as_payment], [true, 99, "10.00", true]);
+  history = [paid(25)];
+  assert.ok(!(await call("record_payment", { ...pay, reference: "deposit-2", allow_same_amount: true })).isError);
+  refuse = true; history = [];
+  assert.match((await call("record_payment", pay)).content[0].text, /didn't accept/);
+  assert.deepEqual(posted[0], { path: "/create_expense", auth: `Bearer ${KEY}`, body: {
+    payment: true, cost: "10.00", currency_code: "USD", description: "Payment", group_id: 0, details: "Recorded by Claude [ref deposit-1]", date: "2026-12-16T12:00:00Z",
+    users__0__user_id: 2, users__0__paid_share: "10.00", users__0__owed_share: "0.00", users__1__user_id: 1, users__1__paid_share: "0.00", users__1__owed_share: "10.00" } });
+  assert.equal(posted.length, 3);
+  assert.equal((await post(null, "tools/call", { name: "record_payment", arguments: pay })).status, 403);
+  assert.equal(posted.length, 3, "a refused request reached Splitwise");
+
   for (const [code, words] of [[401, "API key"], [429, "rate limit"], [500, "HTTP 500"]]) {
     status = code;
     const r = await call("get_me");
     assert.ok(r.isError && r.content[0].text.includes(words) && !r.content[0].text.includes(KEY));
   }
   assert.ok(seen.every((s) => s.method === "GET" && s.auth === `Bearer ${KEY}`));
-  console.log(`ok: ${seen.length} upstream requests, all GET`);
+  console.log(`ok: ${seen.length} reads, ${posted.length} payments`);
 } finally {
   await mf.dispose();
   http.close();

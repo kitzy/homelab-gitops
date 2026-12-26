@@ -15,13 +15,16 @@ plan on pull requests, then apply on merge. State is encrypted in the R2 bucket 
 
 ## splitwise-mcp
 
-A connector that lets Claude read Splitwise, at `https://splitwise-mcp.kitzy.workers.dev/mcp`.
+A connector that lets Claude read Splitwise and record payments, at
+`https://splitwise-mcp.kitzy.workers.dev/mcp`.
 
-- **Read only.** The code can send GET requests to three Splitwise endpoints and nothing else. The API key
-  itself can write, because Splitwise has no read-only keys, so keep that limit in `src/splitwise.ts`.
+- **One kind of write.** `record_payment` records money a friend already sent. It can't edit or delete
+  anything, or add an expense. It refuses a deposit that was already recorded, a payment of the same amount
+  within a week, and anything above what the friend owes. The API key itself can do more, because Splitwise
+  has no limited keys, so keep those limits in `src/splitwise.ts`.
 - **One user.** Access handles sign-in and allows one email address. The Worker checks Access's signed
   token again, so it refuses every request if Access is misconfigured or removed.
-- **Tools:** `get_me`, `get_balances`, and `list_expenses`.
+- **Tools:** `get_me`, `get_balances`, `list_expenses`, and `record_payment`.
 
 ### One-time setup
 

@@ -12,7 +12,7 @@ This repository is the single source of truth for the homelab. Each top-level di
 | [`google/`](google/) | Google Cloud project `kitzy-homelab` (Fleet's directory-sync service account, keyless CI) via Terraform on HCP, plus the Google Workspace settings that have no API | Active |
 | [`tailscale/`](tailscale/) | Tailnet config (ACLs, DNS, keys) via Terraform on HCP | Active |
 | [`dns/`](dns/) | Public DNS (Route53 + Cloudflare zones) via Terraform on HCP | Active |
-| [`cloudflare/`](cloudflare/) | Cloudflare Workers and their Access applications (a read-only Splitwise connector for Claude), via OpenTofu | Active |
+| [`cloudflare/`](cloudflare/) | Cloudflare Workers and their Access applications (a Splitwise connector for Claude), via OpenTofu | Active |
 | [`proxmox/`](proxmox/) | pve1, the Proxmox host: its VMs via OpenTofu, and its host settings via a script | Active |
 | [`docker-01/`](docker-01/) | The Docker VM on pve1: its host setup, and how its apps are run | Active |
 | [`docker-02/`](docker-02/) | A second Docker VM, for apps that hold private data or control other machines | In progress |
