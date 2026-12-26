@@ -12,6 +12,7 @@ This repository is the single source of truth for the homelab. Each top-level di
 | [`google/`](google/) | Google Cloud project `kitzy-homelab` (Fleet's directory-sync service account, keyless CI) via Terraform on HCP, plus the Google Workspace settings that have no API | Active |
 | [`tailscale/`](tailscale/) | Tailnet config (ACLs, DNS, keys) via Terraform on HCP | Active |
 | [`dns/`](dns/) | Public DNS (Route53 + Cloudflare zones) via Terraform on HCP | Active |
+| [`cloudflare/`](cloudflare/) | Cloudflare Workers and their Access applications (a read-only Splitwise connector for Claude), via OpenTofu | Active |
 | [`proxmox/`](proxmox/) | pve1, the Proxmox host: its VMs via OpenTofu, and its host settings via a script | Active |
 | [`docker-01/`](docker-01/) | The Docker VM on pve1: its host setup, and how its apps are run | Active |
 | [`docker-02/`](docker-02/) | A second Docker VM, for apps that hold private data or control other machines | In progress |
@@ -28,6 +29,7 @@ History, all November 2026 and all still in the git history: the K3s cluster and
 | `google/terraform/**` | Plan on the PR, apply on merge ([`google-terraform.yaml`](.github/workflows/google-terraform.yaml)). CI signs in to Google keylessly through workload identity federation. |
 | `tailscale/**` | Plan on the PR, apply on merge ([`tailscale-terraform.yaml`](.github/workflows/tailscale-terraform.yaml)). |
 | `dns/**` | Validate and plan on the PR, apply on merge ([`dns-validate.yaml`](.github/workflows/dns-validate.yaml), [`dns-sync.yaml`](.github/workflows/dns-sync.yaml)). |
+| `cloudflare/**` | Build, test, and plan on the PR, apply on merge ([`cloudflare-terraform.yaml`](.github/workflows/cloudflare-terraform.yaml)). |
 | `proxmox/terraform/**` | Plan on the PR, apply on merge ([`proxmox-terraform.yaml`](.github/workflows/proxmox-terraform.yaml)). `proxmox/host/**` is applied by hand from a laptop. |
 | `compose/**` and `.doco-cd.yml` | Compose files checked on the PR ([`docker-01-validate.yaml`](.github/workflows/docker-01-validate.yaml)); Doco-CD on docker-01 deploys within 3 minutes of the merge. `docker-01/host/**` is applied by hand from a laptop, except Doco-CD's own Compose file, which Doco-CD deploys. |
 | `homeassistant/**` | Home Assistant's config check on the PR; on merge, the check again and then a deploy to the Pi over SSH through the tailnet ([`homeassistant-validate.yaml`](.github/workflows/homeassistant-validate.yaml)). |
@@ -42,6 +44,7 @@ Image versions in `do/terraform/app.tf` and `do/backup/Dockerfile` are pinned. R
 - **Fleet's SSO and directory sync through Google Workspace:** [`google/README.md`](google/README.md). Fleet's own configuration (policies, software, SSO settings) lives in [kitzy/fleet-gitops](https://github.com/kitzy/fleet-gitops).
 - **Tailnet policy and setup:** [`tailscale/README.md`](tailscale/README.md)
 - **DNS zones:** [`dns/README.md`](dns/README.md)
+- **Cloudflare Workers, and setting up the Splitwise connector:** [`cloudflare/README.md`](cloudflare/README.md)
 - **The Proxmox host, its VMs, and rebuilding it:** [`proxmox/README.md`](proxmox/README.md)
 - **docker-01's apps, updates, secrets, and rebuilding:** [`docker-01/README.md`](docker-01/README.md)
 - **docker-02, and what it keeps separate:** [`docker-02/README.md`](docker-02/README.md)
