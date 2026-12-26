@@ -1,0 +1,212 @@
+name: Cloudflare OpenTofu
+
+# GitOps for Cloudflare Workers and their Access applications (cloudflare/).
+#   - Pull requests build and test the Workers, then run fmt/validate/plan.
+#   - Push to main does the same build and test, then runs apply.
+# State is encrypted and stored in the R2 bucket kitzy-tofu-state; secrets come
+# from 1Password. DNS and tunnels are in dns/, and R2 is in do/.
+
+on:
+  pull_request:
+    branches:
+      - main
+    paths:
+      - 'cloudflare/**'
+      - '.github/workflows/cloudflare-terraform.yaml'
+  push:
+    branches:
+      - main
+    paths:
+      - 'cloudflare/**'
+      - '.github/workflows/cloudflare-terraform.yaml'
+  # Manual re-apply of main, e.g. after changing a secret in 1Password.
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# One run at a time, so a PR plan never waits on (or races) an apply's lock.
+# Applies are never cancelled midway: that would leave a stale .tflock in R2.
+concurrency:
+  group: cloudflare-tofu
+  cancel-in-progress: false
+
+jobs:
+  # A separate job, so npm packages never run on the machine that holds secrets.
+  build:
+    name: Build and test Workers
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: cloudflare/workers/splitwise-mcp
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Build and test
+        run: npm test
+
+      - name: Upload bundle
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: splitwise-mcp
+          path: cloudflare/workers/splitwise-mcp/dist/index.js
+          if-no-files-found: error
+          retention-days: 7
+
+  terraform:
+    name: Plan / Apply
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: write # posts the plan as a PR comment
+    defaults:
+      run:
+        working-directory: cloudflare/terraform
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Download bundle
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: splitwise-mcp
+          path: cloudflare/workers/splitwise-mcp/dist
+
+      - name: Load secrets from 1Password
+        id: op-secrets
+        uses: 1password/load-secrets-action@55bb48c218ea7595f76ba4566718d9d09d9ab9c8 # v5.0.2
+        with:
+          export-env: false
+        env:
+          OP_SERVICE_ACCOUNT_TOKEN: ${{ secrets.OP_SERVICE_ACCOUNT_TOKEN }}
+          STATE_ACCESS_KEY_ID: op://GitHub/Tofu State/access_key_id
+          STATE_SECRET_ACCESS_KEY: op://GitHub/Tofu State/secret_access_key
+          STATE_PASSPHRASE: op://GitHub/Tofu State/passphrase
+          CLOUDFLARE_ACCOUNT_ID: op://GitHub/Cloudflare/account_id
+          CLOUDFLARE_API_TOKEN: op://GitHub/Cloudflare Workers Terraform/api_token
+          SPLITWISE_API_KEY: op://GitHub/Splitwise/api_key
+          SPLITWISE_ALLOWED_EMAIL: op://GitHub/Splitwise/allowed_email
+
+      - name: Setup OpenTofu
+        uses: opentofu/setup-opentofu@a1320f892987e89d278cc92dc5adc984fb93aca4 # v2.0.2
+        with:
+          # Exact pin: no silent CLI upgrades. The action checks the binary
+          # against the release's published SHA256SUMS.
+          tofu_version: v1.13.13
+
+      - name: OpenTofu fmt
+        run: tofu fmt -check
+
+      # R2 credentials go in -backend-config, not AWS_* env vars, so they can
+      # never collide with a provider that reads AWS_* (dns/ uses Route 53).
+      - name: OpenTofu init
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ steps.op-secrets.outputs.CLOUDFLARE_ACCOUNT_ID }}
+          STATE_ACCESS_KEY_ID: ${{ steps.op-secrets.outputs.STATE_ACCESS_KEY_ID }}
+          STATE_SECRET_ACCESS_KEY: ${{ steps.op-secrets.outputs.STATE_SECRET_ACCESS_KEY }}
+          # init and validate evaluate the encryption block, so they need the
+          # passphrase too, not just plan and apply.
+          TF_VAR_state_passphrase: ${{ steps.op-secrets.outputs.STATE_PASSPHRASE }}
+        run: |
+          tofu init -input=false \
+            -backend-config="endpoints={s3=\"https://${CLOUDFLARE_ACCOUNT_ID}.r2.cloudflarestorage.com\"}" \
+            -backend-config="access_key=${STATE_ACCESS_KEY_ID}" \
+            -backend-config="secret_key=${STATE_SECRET_ACCESS_KEY}"
+
+      - name: OpenTofu validate
+        env:
+          TF_VAR_state_passphrase: ${{ steps.op-secrets.outputs.STATE_PASSPHRASE }}
+        run: tofu validate
+
+      - name: OpenTofu plan
+        id: plan
+        if: github.event_name == 'pull_request'
+        continue-on-error: true # comment the result on the PR before failing on error
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ steps.op-secrets.outputs.CLOUDFLARE_API_TOKEN }}
+          TF_VAR_cloudflare_account_id: ${{ steps.op-secrets.outputs.CLOUDFLARE_ACCOUNT_ID }}
+          TF_VAR_splitwise_api_key: ${{ steps.op-secrets.outputs.SPLITWISE_API_KEY }}
+          TF_VAR_splitwise_allowed_email: ${{ steps.op-secrets.outputs.SPLITWISE_ALLOWED_EMAIL }}
+          TF_VAR_state_passphrase: ${{ steps.op-secrets.outputs.STATE_PASSPHRASE }}
+        run: tofu plan -no-color -input=false
+
+      - name: Comment plan on PR
+        if: github.event_name == 'pull_request'
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        env:
+          PLAN_STDOUT: ${{ steps.plan.outputs.stdout }}
+          PLAN_STDERR: ${{ steps.plan.outputs.stderr }}
+        with:
+          script: |
+            const marker = '<!-- cloudflare-terraform-plan -->';
+            const stdout = process.env.PLAN_STDOUT || '';
+            const stderr = process.env.PLAN_STDERR || '';
+            const raw = (stderr ? stdout + '\n' + stderr : stdout).trim() || '(no output)';
+            const max = 60000;
+            const plan = raw.length > max
+              ? raw.slice(0, max) + '\n\n... output truncated; see the workflow run logs for the full plan.'
+              : raw;
+            const ok = '${{ steps.plan.outputs.exitcode }}' === '0';
+            const body = [
+              marker,
+              `## Cloudflare OpenTofu plan ${ok ? '📋' : '❌'}`,
+              '',
+              '<details><summary>Show plan</summary>',
+              '',
+              '```hcl',
+              plan,
+              '```',
+              '',
+              '</details>',
+              '',
+              '*Merging to `main` runs `tofu apply`.*',
+            ].join('\n');
+
+            const { data: comments } = await github.rest.issues.listComments({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              issue_number: context.issue.number,
+            });
+            const existing = comments.find(c => c.body && c.body.includes(marker));
+            if (existing) {
+              await github.rest.issues.updateComment({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                comment_id: existing.id,
+                body,
+              });
+            } else {
+              await github.rest.issues.createComment({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                issue_number: context.issue.number,
+                body,
+              });
+            }
+
+      - name: Fail if plan errored
+        if: github.event_name == 'pull_request' && steps.plan.outputs.exitcode != '0'
+        run: exit 1
+
+      - name: OpenTofu apply
+        if: github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ steps.op-secrets.outputs.CLOUDFLARE_API_TOKEN }}
+          TF_VAR_cloudflare_account_id: ${{ steps.op-secrets.outputs.CLOUDFLARE_ACCOUNT_ID }}
+          TF_VAR_splitwise_api_key: ${{ steps.op-secrets.outputs.SPLITWISE_API_KEY }}
+          TF_VAR_splitwise_allowed_email: ${{ steps.op-secrets.outputs.SPLITWISE_ALLOWED_EMAIL }}
+          TF_VAR_state_passphrase: ${{ steps.op-secrets.outputs.STATE_PASSPHRASE }}
+        run: tofu apply -auto-approve -input=false

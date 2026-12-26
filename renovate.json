@@ -1,7 +1,7 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
   "extends": ["config:recommended", "helpers:pinGitHubActionDigests"],
-  "enabledManagers": ["custom.regex", "docker-compose", "dockerfile", "github-actions", "terraform"],
+  "enabledManagers": ["custom.regex", "docker-compose", "dockerfile", "github-actions", "npm", "terraform"],
   "timezone": "America/New_York",
   "docker-compose": {
     "managerFilePatterns": ["/^compose/[^/]+/compose\\.ya?ml$/"]
