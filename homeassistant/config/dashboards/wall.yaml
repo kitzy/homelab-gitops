@@ -1,11 +1,13 @@
 ---
-# Wall dashboard for the vertical 27-inch display. The kiosk renders it at
-# 1080 x 1920 CSS px with no way to scroll, so everything has to fit on one
-# screen. A single panel view, top to bottom: clock, banners (bin nights and
+# Wall dashboard for the vertical 27-inch display. The kiosk renders it at 80%
+# scale (1350 x 2400 CSS px) with no way to scroll, so everything has to fit on
+# one screen. A single panel view, top to bottom: clock, banners (bin nights and
 # pickup mornings, house cleaning, maintenance), the next 5 days, weather (now
-# and the next 12 hours, then 7 days), then two columns: solar, energy totals
-# and the house map on the left, energy flow and graphs on the right. Leave
-# about 150 px free at the bottom, for when several banners show at once.
+# and the next 12 hours, then 7 days), energy, the house map. Leave about
+# 150 px free at the bottom, for when several banners show at once.
+#
+# The scale is set where the kiosk is configured (SCALE in wall-kiosk-setup.sh,
+# kitzy/fleet-gitops). At 100% the map runs off the bottom of the screen.
 #
 # Registered in configuration.yaml (lovelace: dashboards: dashboard-wall).
 # YAML-mode dashboards can't be edited in the UI: change this file in a PR.
@@ -167,46 +169,40 @@ views:
             show_current: false
             show_forecast: true
 
-          # --- Energy and the house map --------------------------------------
-          # The energy cards match the Energy dashboard's Overview page and
-          # show today. Their sources and prices are set there, in the UI.
+          # --- Energy ---------------------------------------------------------
+          # Except for the gauge, these match the Energy dashboard's Overview
+          # page and show today. Their sources and prices are set there, in
+          # the UI.
           - type: horizontal-stack
             cards:
-              - type: vertical-stack
-                cards:
-                  - type: gauge
-                    entity: sensor.envoy_202404006355_current_power_production
-                    name: Solar producing now
-                    unit: kW
-                    min: 0
-                    max: 8
-                    needle: true
-                    # Explicit colors: the wall theme makes the "warning" color
-                    # brown, which severity's yellow band would pick up.
-                    segments:
-                      - from: 0
-                        color: "#db4437"
-                      - from: 1.5
-                        color: "#ffa600"
-                      - from: 4
-                        color: "#43a047"
-                  - type: energy-sources-table
-                    title: Totals
-                    show_only_totals: true
-                  # The floorplan. map-card.yaml is only on the Pi, because
-                  # this repo is public and it shows the layout of the house.
-                  # Without that file this whole dashboard fails to load. See
-                  # README.md.
-                  - !include map-card.yaml
-              - type: vertical-stack
-                cards:
-                  - type: energy-distribution
-                    title: Energy distribution
-                    link_dashboard: false
-                  - type: power-sources-graph
-                    title: Power profile
-                    combine_sources: true
-                    show_legend: false
-                  - type: energy-usage-graph
-                    title: Electricity
-                    combine_sources: true
+              - type: gauge
+                entity: sensor.envoy_202404006355_current_power_production
+                name: Solar producing now
+                unit: kW
+                min: 0
+                max: 8
+                needle: true
+                # Explicit colors: the wall theme makes the "warning" color
+                # brown, which severity's yellow band would pick up.
+                segments:
+                  - from: 0
+                    color: "#db4437"
+                  - from: 1.5
+                    color: "#ffa600"
+                  - from: 4
+                    color: "#43a047"
+              - type: energy-sources-table
+                title: Totals
+                show_only_totals: true
+              - type: energy-distribution
+                title: Energy distribution
+                link_dashboard: false
+              - type: energy-usage-graph
+                title: Electricity
+                combine_sources: true
+
+          # --- House map ------------------------------------------------------
+          # The floorplan. map-card.yaml is only on the Pi, because this repo
+          # is public and it shows the layout of the house. Without that file
+          # this whole dashboard fails to load. See README.md.
+          - !include map-card.yaml
