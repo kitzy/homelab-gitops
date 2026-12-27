@@ -6,3 +6,11 @@ map:
   card-background-color: "#11161b"
   ha-card-border-width: 0px
   ha-card-box-shadow: none
+
+# For the floorplan card itself (theme: map-card, set in map-card.yaml on the
+# Pi), which the wall dashboard shows too. It looks the same as under the map
+# theme, unless the dashboard's own theme sets map-card-background.
+map-card:
+  ha-card-background: "var(--map-card-background, #11161b)"
+  ha-card-border-width: 0px
+  ha-card-box-shadow: none

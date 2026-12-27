@@ -76,8 +76,10 @@ styles it. The dashboard itself is two files that are only on the Pi and in
 [`.gitignore`](.gitignore):
 
 - `config/dashboards/map-card.yaml`: the floorplan. The wall dashboard includes
-  it too, with its own label sizes (`map-text-scale` and `map-detail-scale` in
-  [`config/themes/wall.yaml`](config/themes/wall.yaml)).
+  it too, with its own label sizes and background (`map-text-scale`,
+  `map-detail-scale` and `map-card-background` in
+  [`config/themes/wall.yaml`](config/themes/wall.yaml)). The background needs
+  the line `theme: map-card` in this file, right after `type: picture-elements`.
 - `config/dashboards/map.yaml`: the Map dashboard, which includes the floorplan
   and adds the room pages.
 
