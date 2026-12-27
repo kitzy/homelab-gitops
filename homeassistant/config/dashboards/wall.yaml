@@ -1,9 +1,13 @@
 ---
-# Wall dashboard for the vertical 27-inch display. The kiosk renders it at
-# 1080 x 1920 CSS px with no way to scroll, so everything has to fit on one
-# screen. A single panel view, top to bottom: clock, banners (bin nights and
+# Wall dashboard for the vertical 27-inch display. The kiosk shows it at 80%
+# zoom (1350 x 2400 CSS px) with no way to scroll, so everything has to fit on
+# one screen. A single panel view, top to bottom: clock, banners (bin nights and
 # pickup mornings, house cleaning, maintenance), the next 5 days, weather (now
-# and the next 12 hours, then 7 days), solar, energy tiles, the last 24 hours.
+# and the next 12 hours, then 7 days), energy, the house map. Leave about
+# 150 px free at the bottom, for when several banners show at once.
+#
+# The zoom is set where the kiosk is configured (ZOOM in wall-kiosk-setup.sh,
+# kitzy/fleet-gitops). At 100% the map runs off the bottom of the screen.
 #
 # Registered in configuration.yaml (lovelace: dashboards: dashboard-wall).
 # YAML-mode dashboards can't be edited in the UI: change this file in a PR.
@@ -165,7 +169,10 @@ views:
             show_current: false
             show_forecast: true
 
-          # --- Solar ----------------------------------------------------------
+          # --- Energy ---------------------------------------------------------
+          # Except for the gauge, these match the Energy dashboard's Overview
+          # page and show today. Their sources and prices are set there, in
+          # the UI.
           - type: horizontal-stack
             cards:
               - type: gauge
@@ -184,42 +191,18 @@ views:
                     color: "#ffa600"
                   - from: 4
                     color: "#43a047"
+              - type: energy-sources-table
+                title: Totals
+                show_only_totals: true
               - type: energy-distribution
+                title: Energy distribution
                 link_dashboard: false
-          - type: grid
-            columns: 5
-            square: false
-            cards:
-              - type: tile
-                entity: sensor.envoy_202404006355_current_net_power_consumption
-                name: Grid (+ in, − out)
-                icon: mdi:transmission-tower
-                vertical: true
-              - type: tile
-                entity: sensor.envoy_202404006355_current_power_consumption
-                name: House now
-                icon: mdi:home-lightning-bolt
-                vertical: true
-              - type: tile
-                entity: sensor.solar_produced_today
-                name: Produced today
-                icon: mdi:solar-power
-                color: amber
-                vertical: true
-              - type: tile
-                entity: sensor.house_used_today
-                name: Used today
-                icon: mdi:home-import-outline
-                vertical: true
-              - type: tile
-                entity: sensor.electricity_maps_co2_intensity
-                name: Grid carbon
-                icon: mdi:molecule-co2
-                vertical: true
-          - type: history-graph
-            hours_to_show: 24
-            entities:
-              - entity: sensor.envoy_202404006355_current_power_production
-                name: Solar
-              - entity: sensor.envoy_202404006355_current_power_consumption
-                name: House
+              - type: energy-usage-graph
+                title: Electricity
+                combine_sources: true
+
+          # --- House map ------------------------------------------------------
+          # The floorplan. map-card.yaml is only on the Pi, because this repo
+          # is public and it shows the layout of the house. Without that file
+          # this whole dashboard fails to load. See README.md.
+          - !include map-card.yaml

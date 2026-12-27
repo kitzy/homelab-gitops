@@ -4,7 +4,12 @@
 # (ha-alert alert-type="warning") match the kitchen calendar's brown, and
 # leaves everything else on Home Assistant's default theme. The kiosk runs in
 # dark mode; the light value is for viewing the dashboard elsewhere.
+# map-text-scale and map-detail-scale enlarge the labels on the house map
+# (dashboards/map-card.yaml, on the Pi), which is wider here than it was drawn
+# for.
 wall:
+  map-text-scale: "1.2"
+  map-detail-scale: "1.2"
   modes:
     light:
       warning-color: "#8d5b3a"

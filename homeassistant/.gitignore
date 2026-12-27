@@ -16,5 +16,6 @@ config/tts/
 config/backups/
 # Zigbee2MQTT's data folder: its config holds the Zigbee network key.
 config/zigbee2mqtt/
-# The floorplan dashboard: it shows the layout of the house.
+# The floorplan: it shows the layout of the house.
 config/dashboards/map.yaml
+config/dashboards/map-card.yaml
