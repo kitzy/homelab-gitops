@@ -1,12 +1,12 @@
 ---
-# Wall dashboard for the vertical 27-inch display. The kiosk renders it at 80%
-# scale (1350 x 2400 CSS px) with no way to scroll, so everything has to fit on
+# Wall dashboard for the vertical 27-inch display. The kiosk shows it at 80%
+# zoom (1350 x 2400 CSS px) with no way to scroll, so everything has to fit on
 # one screen. A single panel view, top to bottom: clock, banners (bin nights and
 # pickup mornings, house cleaning, maintenance), the next 5 days, weather (now
 # and the next 12 hours, then 7 days), energy, the house map. Leave about
 # 150 px free at the bottom, for when several banners show at once.
 #
-# The scale is set where the kiosk is configured (SCALE in wall-kiosk-setup.sh,
+# The zoom is set where the kiosk is configured (ZOOM in wall-kiosk-setup.sh,
 # kitzy/fleet-gitops). At 100% the map runs off the bottom of the screen.
 #
 # Registered in configuration.yaml (lovelace: dashboards: dashboard-wall).
