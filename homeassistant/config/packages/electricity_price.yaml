@@ -1,0 +1,69 @@
+---
+# What a kWh from the grid costs right now, for the Energy dashboard.
+#
+# The utility's residential time-of-use rate:
+#   on-peak    4 PM - 9 PM on weekdays, except holidays
+#   off-peak   midnight - 6 AM every day
+#   mid-peak   all other times
+# Summer prices apply June through September, winter prices October through May.
+#
+# Each price is the sum of every per-kWh charge, including sales tax. From the
+# tariff effective October 1, 2026, in $/kWh:
+#
+#                     winter                          summer
+#                     on        mid       off         on        mid       off
+#   distribution      0.156754  0.043258  0.021629    0.213502  0.043258  0.021629
+#   supply            0.140941  0.131749  0.073783    0.226880  0.137905  0.066905
+#   transmission      0.078442  0.078442  0           0.156884  0.078442  0
+#   riders            0.006599  0.006599  0.006599    0.006599  0.006599  0.006599
+#
+# The riders are the net of several small charges and credits, the same at all
+# hours. The monthly service charge isn't included.
+#
+# Solar exports use the same price: net metering credits them kWh for kWh,
+# within the same time-of-use period.
+#
+# To update, take the new amounts from the utility's current tariff. Supply
+# prices change every June 1, and other parts change a few times a year. This
+# repo is public, so don't name the utility or link to it here.
+#
+# The Energy dashboard's settings are in the UI: for both grid import and
+# export, choose "Use an entity with current price" and this sensor.
+template:
+  - sensor:
+      # Templates that use now() update every minute, so this changes on the hour.
+      # The grid operator lists holidays on their actual dates, with no observed
+      # Monday.
+      - name: Electricity price period
+        unique_id: electricity_price_period
+        icon: mdi:clock-outline
+        device_class: enum
+        state: >-
+          {% set t = now() %}
+          {% set md = (t.month, t.day) %}
+          {% set holiday = md in [(1, 1), (7, 4), (12, 25)]
+             or (t.month == 5 and t.weekday() == 0 and t.day >= 25)
+             or (t.month == 9 and t.weekday() == 0 and t.day <= 7)
+             or (t.month == 11 and t.weekday() == 3 and 22 <= t.day <= 28) %}
+          {% if t.hour < 6 %}
+            off-peak
+          {% elif 16 <= t.hour < 21 and t.weekday() < 5 and not holiday %}
+            on-peak
+          {% else %}
+            mid-peak
+          {% endif %}
+        attributes:
+          options: "{{ ['off-peak', 'mid-peak', 'on-peak'] }}"
+      - name: Electricity price
+        unique_id: electricity_price
+        icon: mdi:cash-clock
+        unit_of_measurement: USD/kWh
+        state_class: measurement
+        availability: "{{ has_value('sensor.electricity_price_period') }}"
+        state: >-
+          {% set prices = {
+            'winter': {'on-peak': 0.382736, 'mid-peak': 0.260048, 'off-peak': 0.102011},
+            'summer': {'on-peak': 0.603865, 'mid-peak': 0.266204, 'off-peak': 0.095133}
+          } %}
+          {% set season = 'summer' if 6 <= now().month <= 9 else 'winter' %}
+          {{ prices[season][states('sensor.electricity_price_period')] }}

@@ -113,6 +113,16 @@ header explains the schedules and how to add a task.
 The task list is in git; the last-done dates are only on the Pi, so they're
 covered by HAOS backups.
 
+## Electricity price
+
+[`config/packages/electricity_price.yaml`](config/packages/electricity_price.yaml)
+sets `sensor.electricity_price` from the utility's time-of-use rate, for the
+Energy dashboard. Its header lists what each price is made of and how to update
+it: supply prices change every June, and other charges a few times a year.
+
+The Energy dashboard's own settings are in the UI. Grid import and export both
+use this sensor as their current price.
+
 ## Choosing devices
 
 Zigbee, through Zigbee2MQTT, is the default for anything with a good Zigbee
