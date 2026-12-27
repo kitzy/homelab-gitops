@@ -166,7 +166,7 @@ automation:
           {{ (state_attr('sensor.maintenance', 'tasks') or [])
              | rejectattr('status', 'eq', 'ok') | list | count > 0 }}
     actions:
-      - action: notify.deimos
+      - action: notify.mobile_app_deimos
         data:
           title: House maintenance
           message: >-
