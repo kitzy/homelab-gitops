@@ -72,9 +72,22 @@ The Map dashboard shows which rooms are occupied, with each room's temperature,
 humidity and light. Tapping a room opens a page of the devices in its area.
 
 `configuration.yaml` registers it, and [`config/themes/map.yaml`](config/themes/map.yaml)
-styles it. The dashboard itself, `config/dashboards/map.yaml`, is only on the Pi
-and in [`.gitignore`](.gitignore). Deploys leave it alone, and HAOS backups cover
-it. Without the file, the Map dashboard is blank and nothing else is affected. To install or update it:
+styles it. The dashboard itself is two files that are only on the Pi and in
+[`.gitignore`](.gitignore):
+
+- `config/dashboards/map-card.yaml`: the floorplan. The wall dashboard includes
+  it too, with smaller labels (`map-text-scale` and `map-detail-scale` in
+  [`config/themes/wall.yaml`](config/themes/wall.yaml)).
+- `config/dashboards/map.yaml`: the Map dashboard, which includes the floorplan
+  and adds the room pages.
+
+Deploys leave them alone, and HAOS backups cover them. **Without
+`map-card.yaml`, neither the Map nor the wall dashboard loads**, so restore it
+first when setting up a new Pi. To install or update them:
+
+```bash
+ssh root@homeassistant 'cat > /homeassistant/dashboards/map-card.yaml' < map-card.yaml
+```
 
 ```bash
 ssh root@homeassistant 'cat > /homeassistant/dashboards/map.yaml' < map.yaml
