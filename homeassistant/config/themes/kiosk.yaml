@@ -1,0 +1,15 @@
+---
+# Theme for a kiosk's own user: hides the bar at the top of every page (title,
+# search and menu). A dashboard can't do this itself, because its theme only
+# covers the part below the bar.
+#
+# It's selected per user, not in git: see "Wall dashboard" in README.md. Don't
+# select it for a person, since the bar is how they get to the menu.
+kiosk:
+  modes:
+    # Dark only, which keeps Home Assistant in dark mode for this user.
+    dark:
+      header-height: "0px"
+      app-header-background-color: "transparent"
+      app-header-text-color: "transparent"
+      app-header-border-bottom: "none"

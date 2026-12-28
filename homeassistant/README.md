@@ -76,8 +76,10 @@ styles it. The dashboard itself is two files that are only on the Pi and in
 [`.gitignore`](.gitignore):
 
 - `config/dashboards/map-card.yaml`: the floorplan. The wall dashboard includes
-  it too, with its own label sizes (`map-text-scale` and `map-detail-scale` in
-  [`config/themes/wall.yaml`](config/themes/wall.yaml)).
+  it too, with its own label sizes and background (`map-text-scale`,
+  `map-detail-scale` and `map-card-background` in
+  [`config/themes/wall.yaml`](config/themes/wall.yaml)). The background needs
+  the line `theme: map-card` in this file, right after `type: picture-elements`.
 - `config/dashboards/map.yaml`: the Map dashboard, which includes the floorplan
   and adds the room pages.
 
@@ -98,6 +100,17 @@ Then refresh the dashboard. It relies on two naming rules:
 - Sensors are named `<room>_fp300` (see [Adding an Aqara FP300](#adding-an-aqara-fp300)).
 - Area IDs match, for example `den` or `bedroom_1`. An area's ID is set when it's
   created and doesn't change when it's renamed.
+
+## Wall dashboard
+
+The kitchen's vertical screen shows [`config/dashboards/wall.yaml`](config/dashboards/wall.yaml),
+styled by [`config/themes/wall.yaml`](config/themes/wall.yaml). It signs in as
+its own user, `kitchen-dashboard`.
+
+That user has the `kiosk` theme ([`config/themes/kiosk.yaml`](config/themes/kiosk.yaml))
+selected, which hides Home Assistant's top bar on that screen only. The choice is
+stored in Home Assistant, not in git, so select it again if the user is ever
+recreated: sign in as that user, open its profile and pick `kiosk` under Theme.
 
 ## Room tablets
 

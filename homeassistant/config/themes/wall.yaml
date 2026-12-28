@@ -1,34 +1,43 @@
 ---
 # Theme for the wall dashboard (dashboards/wall.yaml sets theme: wall on its
-# view). It only recolors "warning" to brown, so trash chips and banners
-# (ha-alert alert-type="warning") match the kitchen calendar's brown, and
-# leaves everything else on Home Assistant's default theme. The kiosk runs in
-# dark mode; the light value is for viewing the dashboard elsewhere.
-# map-text-scale and map-detail-scale enlarge the labels on the house map
-# (dashboards/map-card.yaml, on the Pi), which is wider here than it was drawn
-# for.
-wall:
+# view): soft, borderless, rounded cards on a dark green gradient. It's always
+# dark, because the kiosk runs in dark mode and the colors are made for it.
+wall: &wall
+  lovelace-background: "linear-gradient(160deg, #1d2b2c 0%, #141b1e 50%, #101416 100%)"
+  ha-card-background: "rgba(255, 255, 255, 0.055)"
+  card-background-color: "#1c2628"
+  ha-card-border-width: "0px"
+  ha-card-border-radius: "18px"
+  primary-text-color: "#f0f4f2"
+  secondary-text-color: "#9db0ab"
+  divider-color: "rgba(255, 255, 255, 0.08)"
+  # Brown, so trash chips and banners (ha-alert alert-type="warning") match the
+  # kitchen calendar's brown.
+  warning-color: "#c08a5b"
+  # No lines in the 5-day calendar, which is a table.
+  markdown-table-border-color: "transparent"
+  # The space between cards.
+  ha-section-grid-row-gap: &gap "14px"
+  ha-section-grid-column-gap: *gap
+  row-gap: *gap
+  column-gap: *gap
+  vertical-stack-card-gap: *gap
+  horizontal-stack-card-gap: *gap
+  # The house map (dashboards/map-card.yaml, on the Pi) sits directly on the
+  # background, with larger labels: it's wider here than it was drawn for. The
+  # map-card theme (map.yaml) reads map-card-background.
+  map-card-background: "transparent"
   map-text-scale: "1.2"
   map-detail-scale: "1.2"
-  modes:
-    light:
-      warning-color: "#8d5b3a"
-    dark:
-      warning-color: "#c08a5b"
 
-# For the wall dashboard's bin banners and 5-day calendar card (theme:
-# wall-chips on those cards). They use ha-alert boxes as colored banners and
-# chips; this hides the alerts' icons (the warning triangle, info circle and
-# check), since they carry their own emoji. Both sizes are needed: the alert's
-# icon box, and the icon inside it. Those cards have no other icons, so
-# nothing else is affected.
+# For the wall dashboard's banners and 5-day calendar card (theme: wall-chips
+# on those cards). They use ha-alert boxes as colored banners and chips; this
+# hides the alerts' icons (the warning triangle, info circle and check), since
+# they carry their own emoji. Both sizes are needed: the alert's icon box, and
+# the icon inside it. Those cards have no other icons, so nothing else is
+# affected. The rest repeats the wall theme, because a card with its own theme
+# doesn't keep the view's.
 wall-chips:
-  modes:
-    light:
-      warning-color: "#8d5b3a"
-      ha-alert-icon-size: "0px"
-      mdc-icon-size: "0px"
-    dark:
-      warning-color: "#c08a5b"
-      ha-alert-icon-size: "0px"
-      mdc-icon-size: "0px"
+  <<: *wall
+  ha-alert-icon-size: "0px"
+  mdc-icon-size: "0px"
