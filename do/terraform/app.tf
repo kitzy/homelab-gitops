@@ -147,9 +147,12 @@ locals {
     RESTIC_REPOSITORY  = "s3:https://${var.cloudflare_account_id}.r2.cloudflarestorage.com/${cloudflare_r2_bucket.backups.name}"
     AWS_DEFAULT_REGION = "auto"
     RESTIC_HOST        = "homelab-do"
-    HC_ENABLED         = local.rehearsal ? "false" : "true"
-    # Rehearsal: back up once on every deploy (see do/backup/entrypoint.sh).
-    BACKUP_RUN_ON_START = local.rehearsal ? "true" : "false"
+    # Off in maintenance too: docker-02's backup uses the same check, and this
+    # one's pings would hide its failures.
+    HC_ENABLED = local.rehearsal || var.maintenance ? "false" : "true"
+    # Rehearsal and maintenance: back up once on every deploy (see
+    # do/backup/entrypoint.sh). In maintenance that is Fleet's last backup here.
+    BACKUP_RUN_ON_START = local.rehearsal || var.maintenance ? "true" : "false"
   }
 
   # The WSTEP cert and key come out of 1Password on one line, with the PEM
@@ -360,6 +363,9 @@ resource "digitalocean_app" "fleet" {
 # --- Backups --------------------------------------------------------------------
 
 resource "digitalocean_app" "backups" {
+  # So that the backup made in maintenance starts only once Fleet has stopped.
+  depends_on = [digitalocean_app.fleet]
+
   # App-level env holds only SECRETs, which App Platform returns encrypted
   # (see ENV VARS at the top).
   lifecycle {
