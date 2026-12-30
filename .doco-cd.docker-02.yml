@@ -42,12 +42,11 @@ external_secrets:
   HC_URL: op://docker-02/Backups docker-02/healthchecks_url
 
 ---
-# `profiles: [db]` runs only its database, `[enabled]` all of it. Fleet still runs
-# on DigitalOcean (do/), and a second one must never run at the same time: see
-# "Moving Fleet here" in docker-02/README.md.
+# `profiles: [db]` runs only its database, to restore into. `[enabled]` runs all of
+# it. Never run a second Fleet elsewhere: see docker-02/README.md.
 name: fleet
 working_dir: compose/fleet
-profiles: [db]
+profiles: [enabled]
 # An update can spend minutes migrating its database.
 timeout: 15m
 external_secrets:
@@ -64,7 +63,7 @@ external_secrets:
 ---
 name: fleet-backup
 working_dir: compose/fleet-backup
-profiles: [] # on once Fleet runs here
+profiles: [enabled]
 external_secrets:
   FLEET_DBPASS: op://docker-02/Fleet/db_password
   RESTIC_REPOSITORY: op://docker-02/Backups docker-02/repository

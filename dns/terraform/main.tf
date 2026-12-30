@@ -374,6 +374,12 @@ moved {
   to   = cloudflare_dns_record.this["kitzy.net_overseerr_CNAME_0"]
 }
 
+# fleet.kitzy.net went from DigitalOcean to docker-02's tunnel, the same way.
+moved {
+  from = cloudflare_dns_record.this["kitzy.net_fleet_CNAME_0"]
+  to   = cloudflare_dns_record.tunnel["kitzy.net_fleet.kitzy.net"]
+}
+
 # Cloudflare Tunnel Configuration Resources
 # Note: This manages the tunnel routing configuration (hostname -> service mapping)
 # The tunnel itself is created in tunnels.tf, unless cloudflare_tunnels.yml gives its ID

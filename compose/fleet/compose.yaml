@@ -105,7 +105,7 @@ services:
       # Only useful for replicas, and it once filled the disk.
       - --skip-log-bin
     environment:
-      TZ: America/New_York
+      # No TZ: the database runs in UTC, as it did on DigitalOcean.
       MYSQL_DATABASE: fleet
       MYSQL_USER: fleet
       # Only used when the database is first created.

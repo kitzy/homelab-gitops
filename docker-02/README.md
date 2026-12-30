@@ -1,6 +1,6 @@
 # docker-02
 
-A second Docker VM on [pve1](../proxmox/), for apps that hold private data or control other machines: n8n and Paperless, and soon Fleet. The VM itself is defined in [`proxmox/terraform/docker-02.tf`](../proxmox/terraform/docker-02.tf).
+A second Docker VM on [pve1](../proxmox/), for apps that hold private data or control other machines: n8n, Paperless and Fleet. The VM itself is defined in [`proxmox/terraform/docker-02.tf`](../proxmox/terraform/docker-02.tf).
 
 It works like [docker-01](../docker-01/README.md), which explains Doco-CD, updates and adding an app. These are the differences:
 
@@ -22,8 +22,8 @@ App data lives in `/srv/appdata/<app>`, on the VM's only disk, and is backed up 
 | [`n8n`](../compose/n8n/) | n8n, and a separate container that runs the code in its workflows | `https://n8n.<tailnet>.ts.net`, and `https://hooks.kitzy.net` for webhooks and forms |
 | [`paperless`](../compose/paperless/) | Paperless-ngx, its database and queue, and the converters for office documents and emails | `https://paperless.<tailnet>.ts.net` |
 | [`paperless-backup`](../compose/paperless-backup/) | Paperless's nightly off-site backup | Nothing |
-| [`fleet`](../compose/fleet/) | Fleet, its database and cache. **Only the database for now**: Fleet still runs on [DigitalOcean](../do/) | `https://fleet.kitzy.net`, once it moves |
-| [`fleet-backup`](../compose/fleet-backup/) | Fleet's nightly off-site backup. Off until Fleet moves | Nothing |
+| [`fleet`](../compose/fleet/) | Fleet, its database and cache | `https://fleet.kitzy.net` |
+| [`fleet-backup`](../compose/fleet-backup/) | Fleet's nightly off-site backup | Nothing |
 | [`edge`](../compose/edge/) | cloudflared | Nothing: it only connects out |
 | [`doco-cd`](host/files/opt/doco-cd/) | Doco-CD | Nothing |
 
