@@ -1,0 +1,181 @@
+# Fleet: device management for every computer, at https://fleet.kitzy.net. Runs on
+# docker-02 (.doco-cd.docker-02.yml), open to the internet through the Cloudflare
+# tunnel (compose/edge), because devices check in from anywhere.
+#
+# Installers, icons and bootstrap packages are in the R2 bucket
+# kitzy-fleet-installers (do/terraform). The nightly off-site copy of the database
+# is a stack of its own, compose/fleet-backup.
+#
+# Two profiles: `db` runs only the database, to restore into. `enabled` runs
+# everything.
+#
+# NEVER run a second Fleet on a copy of this database, or with this bucket and
+# another database. The first would send the same commands to devices twice. The
+# second deletes every installer that its database doesn't know.
+
+services:
+  fleet:
+    # A release-candidate tag is rebuilt under the same name while it is tested.
+    # docker-02 keeps the build it first pulled, until the tag here changes.
+    image: fleetdm/fleet:rc-minor-fleet-v5.1.0
+    container_name: fleet
+    profiles: [enabled]
+    # Migrates the database, then starts. In one container, so that an update stops
+    # the old version first: Fleet's migrations need every copy of it stopped.
+    command: ["sh", "/start.sh"]
+    configs:
+      - source: start
+        target: /start.sh
+    environment:
+      TZ: America/New_York
+      FLEET_SERVER_ADDRESS: 0.0.0.0:8080
+      # Cloudflare handles HTTPS.
+      FLEET_SERVER_TLS: "false"
+      # Cloudflare always sets this header itself, so a client can't fake it.
+      FLEET_SERVER_TRUSTED_PROXIES: header:CF-Connecting-IP
+      FLEET_SERVER_MAX_INSTALLER_SIZE: 20G
+      # Encrypts what Fleet stores, such as its MDM certificates. Without it a
+      # restored database can't be read.
+      FLEET_SERVER_PRIVATE_KEY: ${FLEET_SERVER_PRIVATE_KEY:?FLEET_SERVER_PRIVATE_KEY is required}
+      FLEET_LICENSE_KEY: ${FLEET_LICENSE_KEY:?FLEET_LICENSE_KEY is required}
+      FLEET_SESSION_DURATION: 1h
+      FLEET_LOGGING_JSON: "true"
+      FLEET_MYSQL_ADDRESS: fleet-db:3306
+      FLEET_MYSQL_DATABASE: fleet
+      FLEET_MYSQL_USERNAME: fleet
+      FLEET_MYSQL_PASSWORD: ${FLEET_DBPASS:?FLEET_DBPASS is required}
+      FLEET_REDIS_ADDRESS: fleet-redis:6379
+      FLEET_S3_SOFTWARE_INSTALLERS_BUCKET: kitzy-fleet-installers
+      FLEET_S3_SOFTWARE_INSTALLERS_ENDPOINT_URL: ${FLEET_R2_ENDPOINT:?FLEET_R2_ENDPOINT is required}
+      # Must be set, or Fleet asks AWS where the bucket is.
+      FLEET_S3_SOFTWARE_INSTALLERS_REGION: auto
+      FLEET_S3_SOFTWARE_INSTALLERS_ACCESS_KEY_ID: ${FLEET_R2_ACCESS_KEY_ID:?FLEET_R2_ACCESS_KEY_ID is required}
+      FLEET_S3_SOFTWARE_INSTALLERS_SECRET_ACCESS_KEY: ${FLEET_R2_SECRET_ACCESS_KEY:?FLEET_R2_SECRET_ACCESS_KEY is required}
+      # Windows MDM. start.sh turns these into the variables Fleet reads.
+      WSTEP_CERT: ${FLEET_WSTEP_CERT:?FLEET_WSTEP_CERT is required}
+      WSTEP_KEY: ${FLEET_WSTEP_KEY:?FLEET_WSTEP_KEY is required}
+      FLEET_VULNERABILITIES_DATABASES_PATH: /vulndb
+      FLEET_VULNERABILITIES_PERIODICITY: 1h
+      FLEET_VULNERABILITIES_CURRENT_INSTANCE_CHECKS: "yes"
+      FLEET_OSQUERY_HOST_IDENTIFIER: uuid
+      FLEET_OSQUERY_LABEL_UPDATE_INTERVAL: 1m
+      # osquery's logs go to files in the container's /tmp. Keep them small.
+      FLEET_FILESYSTEM_ENABLE_LOG_ROTATION: "true"
+      FLEET_FILESYSTEM_MAX_SIZE: "100"
+    volumes:
+      # Vulnerability data, which Fleet downloads again if it is lost. Created by
+      # docker-02/host/remote.sh, owned by UID 100.
+      - /srv/appdata/fleet/vulndb:/vulndb
+      # Not used by Fleet. The file is the database's `users` table, so until a
+      # database has been restored Docker refuses to start Fleet. On an empty one,
+      # Fleet would set itself up as new and delete every installer in the bucket.
+      - type: bind
+        source: /srv/appdata/fleet/db/fleet/users.ibd
+        target: /database-exists
+        read_only: true
+        bind:
+          create_host_path: false
+    depends_on:
+      fleet-db:
+        condition: service_healthy
+      fleet-redis:
+        condition: service_healthy
+    networks: [default, backend, tunnel]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    restart: unless-stopped
+    # The hourly vulnerability scan alone needs more than 1 GB.
+    mem_limit: 4g
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-T", "5", "-O", "/dev/null", "http://127.0.0.1:8080/healthz"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      # An update may have to migrate the database first.
+      start_period: 10m
+      start_interval: 5s
+
+  fleet-db:
+    image: mysql:8.4.13
+    container_name: fleet-db
+    profiles: [db, enabled]
+    user: "999:999"
+    command:
+      - --innodb-buffer-pool-size=1G
+      # Only useful for replicas, and it once filled the disk.
+      - --skip-log-bin
+    environment:
+      TZ: America/New_York
+      MYSQL_DATABASE: fleet
+      MYSQL_USER: fleet
+      # Only used when the database is first created.
+      MYSQL_PASSWORD: ${FLEET_DBPASS}
+      MYSQL_ROOT_PASSWORD: ${FLEET_DB_ROOT_PASS:?FLEET_DB_ROOT_PASS is required}
+    volumes:
+      - /srv/appdata/fleet/db:/var/lib/mysql
+    networks: [backend]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    restart: unless-stopped
+    stop_grace_period: 1m
+    mem_limit: 2g
+    healthcheck:
+      # Over TCP, which is off while the database is being created.
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "--silent"]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+      start_period: 2m
+      start_interval: 2s
+
+  # A cache. Nothing in it needs to survive a restart.
+  fleet-redis:
+    image: redis:7.4.12-alpine
+    container_name: fleet-redis
+    profiles: [enabled]
+    user: "999:1000"
+    command: ["redis-server", "--save", "", "--appendonly", "no"]
+    networks: [backend]
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    restart: unless-stopped
+    mem_limit: 256m
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli ping | grep -q PONG"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+      start_interval: 2s
+
+networks:
+  # No way out to the internet or the LAN.
+  backend:
+    name: fleet_backend # compose/fleet-backup joins it
+    internal: true
+  # Shared with cloudflared. Created by docker-02/host/remote.sh.
+  tunnel:
+    external: true
+
+# Compose reads $ as a variable, so the script's own are written $$.
+configs:
+  start:
+    content: |
+      set -eu
+      # 1Password gives a certificate back on one line, with spaces for its line
+      # breaks, and Fleet can't read that. Puts the line breaks back.
+      pem() {
+        type=$${1#*-----BEGIN }; type=$${type%%-----*}
+        body=$${1#*-----BEGIN $$type-----}; body=$${body%-----END*}
+        printf -- '-----BEGIN %s-----\n' "$$type"
+        printf '%s\n' $$body
+        printf -- '-----END %s-----\n' "$$type"
+      }
+      FLEET_MDM_WINDOWS_WSTEP_IDENTITY_CERT_BYTES=$$(pem "$$WSTEP_CERT")
+      FLEET_MDM_WINDOWS_WSTEP_IDENTITY_KEY_BYTES=$$(pem "$$WSTEP_KEY")
+      export FLEET_MDM_WINDOWS_WSTEP_IDENTITY_CERT_BYTES FLEET_MDM_WINDOWS_WSTEP_IDENTITY_KEY_BYTES
+      unset WSTEP_CERT WSTEP_KEY
+
+      fleet prepare db --no-prompt
+      exec fleet serve

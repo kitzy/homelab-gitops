@@ -1,0 +1,111 @@
+# Fleet's off-site backup: every night at 23:00, a database dump, encrypted by
+# restic, to the R2 bucket kitzy-docker-02-backups, which it shares with
+# compose/paperless-backup. It also makes a first backup as soon as it can.
+# The installers aren't in it: they are in R2 already.
+#
+# Healthchecks.io emails if a backup fails or doesn't happen. How to restore is in
+# docker-02/README.md.
+#
+#   docker logs fleet-backup
+#   docker exec fleet-backup bash /backup.sh now    # back up now
+#   docker exec fleet-backup restic snapshots --tag fleet
+
+services:
+  fleet-backup:
+    # For mysqldump, which must not be older than the server in compose/fleet.
+    image: mysql:8.4.13
+    container_name: fleet-backup
+    profiles: [enabled]
+    user: "999:999"
+    entrypoint: ["bash", "/backup.sh"]
+    init: true
+    environment:
+      TZ: America/New_York
+      PATH: /opt/restic/usr/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+      MYSQL_PWD: ${FLEET_DBPASS:?FLEET_DBPASS is required}
+      RESTIC_REPOSITORY: ${RESTIC_REPOSITORY:?RESTIC_REPOSITORY is required}
+      # Without it the backups can't be read.
+      RESTIC_PASSWORD: ${RESTIC_PASSWORD:?RESTIC_PASSWORD is required}
+      RESTIC_CACHE_DIR: /work/cache
+      AWS_ACCESS_KEY_ID: ${AWS_ACCESS_KEY_ID:?AWS_ACCESS_KEY_ID is required}
+      AWS_SECRET_ACCESS_KEY: ${AWS_SECRET_ACCESS_KEY:?AWS_SECRET_ACCESS_KEY is required}
+      AWS_DEFAULT_REGION: auto
+      HC_URL: ${HC_URL:?HC_URL is required}
+    configs:
+      - source: backup
+        target: /backup.sh
+    volumes:
+      # The restic program, straight from its own image.
+      - type: image
+        # renovate: datasource=github-releases depName=restic/restic
+        source: restic/restic:0.20.0
+        target: /opt/restic
+      # The dump, and restic's cache. Created by docker-02/host/remote.sh.
+      - /srv/appdata/fleet-backup:/work
+    networks: [default, backend]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    restart: unless-stopped
+    mem_limit: 1g
+
+networks:
+  # To reach the database. Made by compose/fleet.
+  backend:
+    name: fleet_backend
+    external: true
+
+# Compose reads $ as a variable, so the script's own are written $$.
+configs:
+  backup:
+    content: |
+      set -u
+      log() { echo "$$(date '+%F %T') $$*"; }
+      ping() { curl -fsS -m 10 --retry 3 -o /dev/null "$$HC_URL$$1" || log "couldn't reach Healthchecks"; }
+
+      open_repo() {
+        restic cat config >/dev/null 2>&1
+        case $$? in
+          0) return 0 ;;
+          # Only when it doesn't exist, so a network error never starts a new one.
+          10) log "creating the repository"; restic init ;;
+          *) restic cat config >/dev/null ;;
+        esac
+      }
+
+      backup() {
+        # --no-tablespaces: the fleet user may not read them.
+        mysqldump -h fleet-db -u fleet --single-transaction --routines --triggers \
+          --no-tablespaces fleet > /work/fleet.sql || return 1
+        # mysqldump writes the last line only when it finishes.
+        tail -n 1 /work/fleet.sql | grep -q "^-- Dump completed" ||
+          { log "the dump is incomplete"; return 1; }
+        for t in hosts users migration_status_tables; do
+          grep -q "^INSERT INTO \`$$t\`" /work/fleet.sql || { log "the dump has no $$t"; return 1; }
+        done
+        open_repo || return 1
+        restic unlock || return 1 # clears only locks left by a run that died
+        restic backup --host docker-02 --tag fleet /work/fleet.sql || return 1
+        restic forget --host docker-02 --tag fleet --group-by host,tags \
+          --keep-daily 7 --keep-weekly 4 --keep-monthly 3 --prune || return 1
+        # paperless-backup checks the whole repository on Sundays.
+      }
+
+      run() {
+        log "starting"
+        ping /start
+        if backup; then log "done"; ping ""; else log "FAILED"; ping /fail; return 1; fi
+      }
+
+      if [ "$${1:-}" = now ]; then run; exit; fi
+
+      # No Fleet snapshot yet: make one now.
+      restic snapshots --host docker-02 --tag fleet --json 2>/dev/null | grep -q '"id"' || run
+      # Once a day, in the hour after 23:00.
+      last=
+      while :; do
+        if [ "$$(date +%H)" = 23 ] && [ "$$last" != "$$(date +%F)" ]; then
+          last=$$(date +%F)
+          run
+        fi
+        sleep 60
+      done
