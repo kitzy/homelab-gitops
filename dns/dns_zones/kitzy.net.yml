@@ -84,13 +84,14 @@ records:
     type: TXT
     values:
       - "v=DMARC1; p=reject; adkim=r; aspf=r"
-  # DigitalOcean App Platform app (do/terraform). DNS-only: a proxied
-  # record breaks App Platform's certificate renewal.
+  # Fleet on docker-02 (compose/fleet). Open to the internet, because devices check
+  # in from anywhere.
   - name: "fleet"
-    type: CNAME
+    type: TUNNEL
     ttl: 300
-    values:
-      - "fleet-ph8fr.ondigitalocean.app"
+    tunnel:
+      name: "docker-02"
+      service: "http://fleet:8080"
   # Seerr on docker-01 (compose/arr), through its Cloudflare tunnel.
   - name: "seerr"
     type: TUNNEL

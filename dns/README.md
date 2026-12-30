@@ -114,7 +114,7 @@ The API token in `op://GitHub/Cloudflare/api_token` needs **Account → Cloudfla
 | Tunnel | Carries | Token |
 |--------|---------|-------|
 | `docker-01` | `seerr.kitzy.net` to Seerr | `op://Homelab/Cloudflare Tunnel docker-01/token` |
-| `docker-02` | `hooks.kitzy.net` to n8n, webhook and form paths only | `op://docker-02/Cloudflare Tunnel docker-02/token` |
+| `docker-02` | `hooks.kitzy.net` to n8n, webhook and form paths only, and `fleet.kitzy.net` to Fleet | `op://docker-02/Cloudflare Tunnel docker-02/token` |
 
 ### Tunnel Definitions
 
