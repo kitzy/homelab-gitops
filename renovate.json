@@ -93,6 +93,27 @@
       "minimumReleaseAge": null
     },
     {
+      "description": "Fleet on docker-02: a person merges every update, because it follows release candidates, takes Fleet offline and can't be undone. No waiting period, because Docker Hub gives no dates for an image with this many tags.",
+      "matchPackageNames": ["fleetdm/fleet"],
+      "automerge": false,
+      "minimumReleaseAge": null,
+      "dependencyDashboardApproval": false,
+      "labels": ["fleet"]
+    },
+    {
+      "description": "Fleet's MySQL: the server and the backup's mysqldump move together, within the 8.4 long-term release.",
+      "matchFileNames": ["compose/**"],
+      "matchPackageNames": ["mysql"],
+      "groupName": "Fleet MySQL",
+      "allowedVersions": "<8.5"
+    },
+    {
+      "description": "Fleet's Redis: no waiting period, for the same reason as PostgreSQL's.",
+      "matchFileNames": ["compose/**"],
+      "matchPackageNames": ["redis"],
+      "minimumReleaseAge": null
+    },
+    {
       "description": "docker-01's images that the custom manager above handles.",
       "matchManagers": ["docker-compose"],
       "matchPackageNames": ["ghcr.io/**", "linuxserver/**", "seerr/seerr", "cloudflare/cloudflared", "crossseed/cross-seed", "n8nio/**", "gotenberg/gotenberg"],

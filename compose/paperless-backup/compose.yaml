@@ -101,7 +101,7 @@ configs:
       if [ "$${1:-}" = now ]; then run; exit; fi
 
       # A repository with no snapshot yet gets one now.
-      restic snapshots --host docker-02 --json 2>/dev/null | grep -q '"id"' || run
+      restic snapshots --host docker-02 --tag paperless --json 2>/dev/null | grep -q '"id"' || run
       # Once a day, in the hour after 01:00.
       last=
       while :; do
