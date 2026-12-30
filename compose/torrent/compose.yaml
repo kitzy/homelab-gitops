@@ -27,6 +27,9 @@ services:
       WIREGUARD_PRIVATE_KEY: ${WIREGUARD_PRIVATE_KEY:?WIREGUARD_PRIVATE_KEY is required}
       WIREGUARD_MTU: "1200"
       SERVER_COUNTRIES: Switzerland
+      # The fastest Swiss servers in a speed test on 2026-12-30: CH#781, CH#937,
+      # CH#666 and CH#581. gluetun picks one at random each time it connects.
+      SERVER_HOSTNAMES: node-ch-38.protonvpn.net,node-ch-03.protonvpn.net,node-ch-33.protonvpn.net,node-ch-30.protonvpn.net
       VPN_PORT_FORWARDING: "on"
       # Pick only servers that can forward a port.
       PORT_FORWARD_ONLY: "on"
