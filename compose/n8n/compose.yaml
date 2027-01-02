@@ -14,7 +14,7 @@
 services:
   n8n:
     # renovate: datasource=github-releases depName=n8n-io/n8n
-    image: n8nio/n8n:3.7.6
+    image: n8nio/n8n:3.7.8
     container_name: n8n
     profiles: [enabled]
     environment:
@@ -56,7 +56,7 @@ services:
   # Must be the same version as n8n.
   n8n-runner:
     # renovate: datasource=github-releases depName=n8n-io/n8n
-    image: n8nio/runners:3.7.6
+    image: n8nio/runners:3.7.8
     container_name: n8n-runner
     profiles: [enabled]
     depends_on:
