@@ -71,7 +71,7 @@ services:
 
   radarr:
     # renovate: datasource=github-releases depName=linuxserver/docker-radarr
-    image: linuxserver/radarr:7.1.2.11103-ls332
+    image: linuxserver/radarr:7.1.2.11103-ls333
     container_name: radarr
     profiles: [enabled]
     environment:
