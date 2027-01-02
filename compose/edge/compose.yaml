@@ -1,7 +1,7 @@
 # Cloudflare Tunnel connector. It is an outbound connection, so no port is open
 # for it. Each Docker host runs its own copy, with its own tunnel:
 #   docker-01: seerr.kitzy.net, to Seerr
-#   docker-02: hooks.kitzy.net, to n8n's webhooks and forms
+#   docker-02: hooks.kitzy.net, to n8n's webhooks and forms, and fleet.kitzy.net, to Fleet
 #
 # Hostname -> service routing is not set here. The dns/ OpenTofu generates it
 # from the TUNNEL records in dns/dns_zones/.

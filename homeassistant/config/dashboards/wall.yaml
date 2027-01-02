@@ -1,10 +1,14 @@
 ---
 # Wall dashboard for the vertical 27-inch display. The kiosk shows it at 80%
 # zoom (1350 x 2400 CSS px) with no way to scroll, so everything has to fit on
-# one screen. A single panel view, top to bottom: clock, banners (bin nights and
-# pickup mornings, house cleaning, maintenance), the next 5 days, weather (now
-# and the next 12 hours, then 7 days), energy, the house map. Leave about
-# 150 px free at the bottom, for when several banners show at once.
+# one screen. Leave about 150 px free at the bottom, for when several banners
+# show at once. Top to bottom:
+#   - banners: bin nights and pickup mornings, house cleaning, maintenance
+#   - left column: clock, solar gauge, energy distribution, totals
+#   - right column: the next 5 days, weather (now and the next 12 hours, then 7
+#     days), electricity graph
+#   - the house map, full width
+# The two columns are meant to end level, so check both when changing a card.
 #
 # The zoom is set where the kiosk is configured (ZOOM in wall-kiosk-setup.sh,
 # kitzy/fleet-gitops). At 100% the map runs off the bottom of the screen.
@@ -15,28 +19,22 @@ title: Wall
 views:
   - title: Wall
     path: wall
-    type: panel
-    # themes/wall.yaml: brown "warning" color for trash.
+    type: sections
+    # themes/wall.yaml: colors, rounded cards, brown "warning" color for trash.
     theme: wall
-    cards:
-      - type: vertical-stack
+    max_columns: 3
+    sections:
+      # One section across the whole screen, which makes a grid of 36 columns.
+      - type: grid
+        column_span: 3
         cards:
-          # --- Clock -----------------------------------------------------------
-          # The markdown card strips style attributes, so size comes from
-          # nested <big> tags (each one step larger) and centering from
-          # <center>.
-          - type: markdown
-            text_only: true
-            content: |-
-              <center>
-              <h1><big><big><big><big><big><big>{{ now().strftime('%-I:%M') }}</big></big></big></big></big></big></h1>
-              <h2><big>{{ now().strftime('%A, %B %-d') }}</big></h2>
-              </center>
-
-          # --- Bin banners: bin nights, and pickup mornings until noon -----
+          # Banners take half the width each, so two fit on a row.
+          # --- Bin banners: bin nights, and pickup mornings until noon ---
           # sensor.bins_* come from templates.yaml. The wall-chips theme
           # (themes/wall.yaml) hides the alerts' warning/info icons.
           - type: conditional
+            grid_options:
+              columns: 18
             conditions:
               - condition: state
                 entity: sensor.bins_tonight
@@ -55,6 +53,8 @@ views:
                 {{ t }} {{ 'go' if ' and ' in t else 'goes' }} out tonight</h2>
                 </ha-alert>
           - type: conditional
+            grid_options:
+              columns: 18
             conditions:
               - condition: state
                 entity: sensor.bins_pickup_today
@@ -75,6 +75,8 @@ views:
           # until noon (sensor.house_cleaning, templates.yaml). Green, like
           # other events' chips; brown and blue are for trash and recycling.
           - type: conditional
+            grid_options:
+              columns: 18
             conditions:
               - condition: state
                 entity: sensor.house_cleaning
@@ -93,10 +95,12 @@ views:
                 <h2>🧹 House cleaning {{ t | lower }}{{ ' at ' ~ w if w and w != 'All day' }}</h2>
                 </ha-alert>
 
-          # --- Maintenance: the first few due or overdue tasks ---------------
+          # --- Maintenance: the first few due or overdue tasks ---
           # sensor.maintenance comes from packages/maintenance.yaml. Kept to
           # one short banner, because this screen can't scroll.
           - type: conditional
+            grid_options:
+              columns: full
             conditions:
               - condition: numeric_state
                 entity: sensor.maintenance
@@ -112,69 +116,26 @@ views:
                 🔧 {{ due[:3] | join(' · ') }}{{ ' · +' ~ (due | count - 3) ~ ' more' if due | count > 3 }}
                 </ha-alert>
 
-          # --- The next 5 days ------------------------------------------------
-          # The next 5 days from the kitchen calendar, laid out like Google
-          # Calendar's week view: a column per day, headed by the weekday and
-          # date (today's date in blue), with events as colored chips. Empty
-          # days still get their column. Event titles carry their own emoji
-          # (🗑️ Trash Day, ♻️ Recycling Day). The markdown card strips style
-          # attributes, so the chips are ha-alert boxes: trash brown
-          # (warning, recolored by themes/wall.yaml), recycling blue (info),
-          # everything else green (success).
-          # sensor.kitchen_agenda comes from templates.yaml. The wall-chips
-          # theme (themes/wall.yaml) hides the alerts' icons in this card.
-          - type: markdown
-            text_only: true
-            theme: wall-chips
-            content: |-
-              {% set days = state_attr('sensor.kitchen_agenda', 'days') or [] %}
-              <table width="100%"><tr>
-              {% for d in days -%}
-              {% set dt = as_datetime(d['date']) -%}
-              <td width="20%" align="center" valign="top"><small>{{ dt.strftime('%a') | upper }}</small><br>
-              {%- if loop.first -%}
-              <font color="#8ab4f8"><big><big><big><b>{{ dt.strftime('%-d') }}</b></big></big></big></font>
-              {%- else -%}
-              <big><big><big>{{ dt.strftime('%-d') }}</big></big></big>
-              {%- endif -%}
-              </td>
-              {% endfor %}
-              </tr><tr>
-              {% for d in days -%}
-              <td valign="top">
-              {%- for e in d['events'] -%}
-              {% set s = e['summary'] | lower -%}
-              {% set kind = 'trash' if 'trash' in s else ('recycling' if 'recycl' in s else '') -%}
-              <ha-alert alert-type="{{ {'trash': 'warning', 'recycling': 'info'}.get(kind, 'success') }}">
-              {{- e['summary'] }}
-              {%- if e['when'] != 'All day' %}<br><small>{{ e['when'] }}</small>{% endif -%}
-              </ha-alert>
-              {%- endfor -%}
-              </td>
-              {% endfor %}
-              </tr></table>
-
-          # --- Weather: now and the next 12 hours, then 7 days --------------
-          # Full width, because forecast_slots items share the card's width.
-          - type: weather-forecast
-            entity: weather.home
-            forecast_type: hourly
-            forecast_slots: 12
-            show_current: true
-            show_forecast: true
-          - type: weather-forecast
-            entity: weather.home
-            forecast_type: daily
-            forecast_slots: 7
-            show_current: false
-            show_forecast: true
-
-          # --- Energy ---------------------------------------------------------
-          # Except for the gauge, these match the Energy dashboard's Overview
-          # page and show today. Their sources and prices are set there, in
-          # the UI.
-          - type: horizontal-stack
+          # === Left column ===
+          - type: vertical-stack
+            grid_options:
+              columns: 12
             cards:
+              # --- Clock ---
+              # The markdown card strips style attributes, so size comes from nested <big>
+              # tags (each one step larger) and centering from <center>.
+              - type: markdown
+                text_only: true
+                content: |-
+                  <center>
+                  <big><big><big><big><big><big><big><big><big><big>{{ now().strftime('%-I:%M') }}</big></big></big></big></big></big></big></big></big></big><br>
+                  <big><big><big>{{ now().strftime('%A, %B %-d') }}</big></big></big>
+                  </center>
+
+              # --- Energy ---
+              # Except for the gauge, the energy cards match the Energy
+              # dashboard's Overview page and show today. Their sources and
+              # prices are set there, in the UI.
               - type: gauge
                 entity: sensor.envoy_202404006355_current_power_production
                 name: Solar producing now
@@ -191,18 +152,87 @@ views:
                     color: "#ffa600"
                   - from: 4
                     color: "#43a047"
-              - type: energy-sources-table
-                title: Totals
-                show_only_totals: true
               - type: energy-distribution
                 title: Energy distribution
                 link_dashboard: false
+              - type: energy-sources-table
+                title: Totals
+                show_only_totals: true
+
+          # === Right column ===
+          - type: vertical-stack
+            grid_options:
+              columns: 24
+            cards:
+              # --- The next 5 days ---
+              # The next 5 days from the kitchen calendar, laid out like Google
+              # Calendar's week view: a column per day, headed by the weekday and
+              # date (today's date in blue), with events as colored chips. Empty
+              # days still get their column. Event titles carry their own emoji
+              # (🗑️ Trash Day, ♻️ Recycling Day). The markdown card strips style
+              # attributes, so the chips are ha-alert boxes: trash brown
+              # (warning, recolored by themes/wall.yaml), recycling blue (info),
+              # everything else green (success).
+              # sensor.kitchen_agenda comes from templates.yaml. The wall-chips
+              # theme (themes/wall.yaml) hides the alerts' icons in this card.
+              - type: markdown
+                theme: wall-chips
+                content: |-
+                  {% set days = state_attr('sensor.kitchen_agenda', 'days') or [] %}
+                  <table width="100%"><tr>
+                  {% for d in days -%}
+                  {% set dt = as_datetime(d['date']) -%}
+                  <td width="20%" align="center" valign="top"><small>{{ dt.strftime('%a') | upper }}</small><br>
+                  {%- if loop.first -%}
+                  <font color="#8ab4f8"><big><big><big><b>{{ dt.strftime('%-d') }}</b></big></big></big></font>
+                  {%- else -%}
+                  <big><big><big>{{ dt.strftime('%-d') }}</big></big></big>
+                  {%- endif -%}
+                  </td>
+                  {% endfor %}
+                  </tr><tr>
+                  {% for d in days -%}
+                  <td valign="top">
+                  {%- for e in d['events'] -%}
+                  {% set s = e['summary'] | lower -%}
+                  {% set kind = 'trash' if 'trash' in s else ('recycling' if 'recycl' in s else '') -%}
+                  <ha-alert alert-type="{{ {'trash': 'warning', 'recycling': 'info'}.get(kind, 'success') }}">
+                  {{- e['summary'] }}
+                  {%- if e['when'] != 'All day' %}<br><small>{{ e['when'] }}</small>{% endif -%}
+                  </ha-alert>
+                  {%- endfor -%}
+                  </td>
+                  {% endfor %}
+                  </tr></table>
+
+              # --- Weather: now and the next 12 hours, then 7 days ---
+              # Full width, because forecast_slots items share the card's width.
+              - type: weather-forecast
+                entity: weather.home
+                forecast_type: hourly
+                forecast_slots: 12
+                show_current: true
+                show_forecast: true
+              - type: weather-forecast
+                entity: weather.home
+                forecast_type: daily
+                forecast_slots: 7
+                show_current: false
+                show_forecast: true
+
+              # --- Electricity use today ---
               - type: energy-usage-graph
                 title: Electricity
                 combine_sources: true
 
-          # --- House map ------------------------------------------------------
+          # --- House map ---
           # The floorplan. map-card.yaml is only on the Pi, because this repo
           # is public and it shows the layout of the house. Without that file
           # this whole dashboard fails to load. See README.md.
-          - !include map-card.yaml
+          # The stack is only there to set the width: an included card can't
+          # have options added to it here.
+          - type: vertical-stack
+            grid_options:
+              columns: full
+            cards:
+              - !include map-card.yaml

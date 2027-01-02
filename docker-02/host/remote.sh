@@ -90,6 +90,10 @@ app_dir paperless/consume 1000
 app_dir paperless/db 999
 app_dir paperless/broker 999
 app_dir paperless-backup 1000
+app_dir fleet 0
+app_dir fleet/db 999
+app_dir fleet/vulndb 100
+app_dir fleet-backup 999
 
 # --- Docker network --------------------------------------------------------------
 # Shared by cloudflared (compose/edge) and the apps it serves.

@@ -39,7 +39,7 @@ jobs:
           [ "$(cat exposed.txt)" = "plex 32400" ]
 
       - name: Lint the host scripts
-        run: shellcheck docker-0*/host/apply.sh && shellcheck -s bash docker-0*/host/remote.sh
+        run: shellcheck docker-0*/host/apply.sh docker-02/migrate-fleet.sh && shellcheck -s bash docker-0*/host/remote.sh
 
       # One such name anywhere in the repo stops every deployment.
       - name: Check for file names Doco-CD refuses

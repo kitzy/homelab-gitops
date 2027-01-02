@@ -27,6 +27,9 @@ services:
       WIREGUARD_PRIVATE_KEY: ${WIREGUARD_PRIVATE_KEY:?WIREGUARD_PRIVATE_KEY is required}
       WIREGUARD_MTU: "1200"
       SERVER_COUNTRIES: Switzerland
+      # The fastest Swiss servers in a speed test on 2026-12-30: CH#781, CH#937,
+      # CH#666 and CH#581. gluetun picks one at random each time it connects.
+      SERVER_HOSTNAMES: node-ch-38.protonvpn.net,node-ch-03.protonvpn.net,node-ch-33.protonvpn.net,node-ch-30.protonvpn.net
       VPN_PORT_FORWARDING: "on"
       # Pick only servers that can forward a port.
       PORT_FORWARD_ONLY: "on"
@@ -54,7 +57,7 @@ services:
 
   qbittorrent:
     # renovate: datasource=github-releases depName=linuxserver/docker-qbittorrent
-    image: linuxserver/qbittorrent:5.3.2_v2.1.3-ls496
+    image: linuxserver/qbittorrent:5.3.2_v2.1.3-ls497
     container_name: qbittorrent
     profiles: [enabled]
     network_mode: service:gluetun
@@ -100,7 +103,7 @@ services:
 
   cross-seed:
     # renovate: datasource=github-releases depName=cross-seed/cross-seed
-    image: crossseed/cross-seed:6.13.10
+    image: crossseed/cross-seed:6.13.11
     container_name: cross-seed
     profiles: [enabled]
     command: daemon

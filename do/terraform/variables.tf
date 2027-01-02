@@ -6,7 +6,8 @@ variable "cloudflare_account_id" {
 variable "maintenance" {
   description = "Take Fleet offline so migrations run with the server stopped: the fleet service runs a placeholder instead of `fleet serve`. See MIGRATIONS in app.tf."
   type        = bool
-  default     = false
+  # Fleet is moving to docker-02 and stays off here. See docker-02/README.md.
+  default = true
 }
 
 # App secrets. CI sets these as TF_VAR_* from op://GitHub/homelab-do app
