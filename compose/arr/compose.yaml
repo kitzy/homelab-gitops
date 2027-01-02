@@ -44,7 +44,7 @@ services:
 
   sonarr:
     # renovate: datasource=github-releases depName=linuxserver/docker-sonarr
-    image: linuxserver/sonarr:4.0.20.3014-ls10
+    image: linuxserver/sonarr:4.0.20.3014-ls11
     container_name: sonarr
     profiles: [enabled]
     environment:
