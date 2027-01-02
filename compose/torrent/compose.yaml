@@ -103,7 +103,7 @@ services:
 
   cross-seed:
     # renovate: datasource=github-releases depName=cross-seed/cross-seed
-    image: crossseed/cross-seed:6.13.10
+    image: crossseed/cross-seed:6.13.11
     container_name: cross-seed
     profiles: [enabled]
     command: daemon
