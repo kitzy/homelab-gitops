@@ -14,7 +14,7 @@
 services:
   prowlarr:
     # renovate: datasource=github-releases depName=linuxserver/docker-prowlarr
-    image: linuxserver/prowlarr:3.2.1.5871-ls174
+    image: linuxserver/prowlarr:3.2.1.5871-ls175
     container_name: prowlarr
     profiles: [enabled]
     environment:
